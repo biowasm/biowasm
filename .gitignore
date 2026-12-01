@@ -9,6 +9,7 @@ tool-ranking/
 .wrangler/
 .gocache
 .gowasm/
+.wasi-sdk/
 pipeline/
 pipelines/
 

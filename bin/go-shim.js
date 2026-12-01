@@ -1,4 +1,4 @@
-// biowasm WASI shim v1 (bin/wasi.js)
+// biowasm Go shim v1 (bin/go-shim.js)
 // Runs a WASI preview 1 program (e.g. Go's GOOS=wasip1) on top of this Emscripten module's
 // filesystem, so Aioli can treat it like any other tool. Added with --post-js, which Emscripten
 // runs inside the async module factory once the filesystem is ready; see EM_GO.

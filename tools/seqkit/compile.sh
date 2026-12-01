@@ -15,4 +15,4 @@ echo "int main() { return 0; }" | emcc -x c - \
     -o ../build/seqkit.js \
     -O2 \
     $EM_FLAGS \
-    $EM_FLAGS_WASI
+    $EM_FLAGS_GO

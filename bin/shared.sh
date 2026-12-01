@@ -18,8 +18,8 @@ EM_FLAGS=$(echo $EM_FLAGS)  # Remove whitespace
 EM_FLAGS_SIMD="--extern-post-js $(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/simd.js"
 
 # Tools that are not built by Emscripten (e.g. Go) compile to WASI instead. Link an empty C program
-# with these flags and bin/wasi.js runs <program>.wasm on top of its filesystem; see EM_GO
-EM_FLAGS_WASI="-s SINGLE_FILE=1 --post-js $(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/wasi.js"
+# with these flags and bin/go-shim.js runs <program>.wasm on top of its filesystem; see EM_GO
+EM_FLAGS_GO="-s SINGLE_FILE=1 --post-js $(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-shim.js"
 
 # Clang 15/16 otherwise treats these warnings into errors (Emscripten appends EMCC_CFLAGS to every emcc call)
 EMCC_CFLAGS=$(cat <<EOF
@@ -78,7 +78,7 @@ function EM_RUST_FLAGS() {
 }
 
 # Go tools: install the toolchain pinned here. Go emits WebAssembly itself, so build with
-# GOOS=wasip1 GOARCH=wasm into <program>.wasm, then create <program>.js using EM_FLAGS_WASI.
+# GOOS=wasip1 GOARCH=wasm into <program>.wasm, then create <program>.js using EM_FLAGS_GO.
 # GOTOOLCHAIN=local fails a go.mod that needs a newer Go, instead of silently downloading one
 function EM_GO() {
 	echo "Running EM_GO..."
@@ -98,5 +98,5 @@ CFLAGS_LZMA="-I${DIR_LZMA}/api -I${DIR_LZMA}/api/lzma"
 LDFLAGS_LZMA="-L${DIR_LZMA}/.libs"
 
 # Export vars and functions
-export EM_FLAGS EM_FLAGS_SIMD EM_FLAGS_WASI EMCC_CFLAGS EM_CONFIGURE_FLAGS EM_CMAKE_FLAGS CFLAGS_LZMA LDFLAGS_LZMA;
+export EM_FLAGS EM_FLAGS_SIMD EM_FLAGS_GO EMCC_CFLAGS EM_CONFIGURE_FLAGS EM_CMAKE_FLAGS CFLAGS_LZMA LDFLAGS_LZMA;
 export -f EM_GNU_NANOSLEEP EM_GNU_STRCASESTR_LINEAR EM_RUST EM_RUST_FLAGS EM_GO;
