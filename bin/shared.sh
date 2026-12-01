@@ -17,6 +17,10 @@ EM_FLAGS=$(echo $EM_FLAGS)  # Remove whitespace
 # Add to the non-SIMD build of a tool that also ships a <program>-simd build; see bin/simd.js
 EM_FLAGS_SIMD="--extern-post-js $(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/simd.js"
 
+# Tools that are not built by Emscripten (e.g. Go) compile to WASI instead. Link an empty C program
+# with these flags and bin/wasi.js runs <program>.wasm on top of its filesystem; see EM_GO
+EM_FLAGS_WASI="-s SINGLE_FILE=1 --post-js $(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/wasi.js"
+
 # Clang 15/16 otherwise treats these warnings into errors (Emscripten appends EMCC_CFLAGS to every emcc call)
 EMCC_CFLAGS=$(cat <<EOF
 	-Wno-error=implicit-function-declaration
@@ -73,6 +77,20 @@ function EM_RUST_FLAGS() {
 	printf -- "-Clink-arg=%s " $EM_FLAGS "$@"
 }
 
+# Go tools: install the toolchain pinned here. Go emits WebAssembly itself, so build with
+# GOOS=wasip1 GOARCH=wasm into <program>.wasm, then create <program>.js using EM_FLAGS_WASI.
+# GOTOOLCHAIN=local fails a go.mod that needs a newer Go, instead of silently downloading one
+function EM_GO() {
+	echo "Running EM_GO..."
+	local version=${GO_VERSION:-1.27.4}
+	if [[ "$("$HOME/.go/bin/go" env GOVERSION 2>/dev/null)" != "go$version" ]]; then
+		rm -rf "$HOME/.go" && mkdir -p "$HOME/.go"
+		curl -sSfL "https://go.dev/dl/go$version.linux-$(dpkg --print-architecture).tar.gz" | tar -xz -C "$HOME/.go" --strip-components=1
+	fi
+	export PATH="$HOME/.go/bin:$PATH"
+	export GOFLAGS=-buildvcs=false GOTOOLCHAIN=local
+}
+
 # Shared LZMA flags
 LZMA_VERSION="5.2.5"
 DIR_LZMA=../../htslib/src/xz-${LZMA_VERSION}/src/liblzma
@@ -80,5 +98,5 @@ CFLAGS_LZMA="-I${DIR_LZMA}/api -I${DIR_LZMA}/api/lzma"
 LDFLAGS_LZMA="-L${DIR_LZMA}/.libs"
 
 # Export vars and functions
-export EM_FLAGS EM_FLAGS_SIMD EMCC_CFLAGS EM_CONFIGURE_FLAGS EM_CMAKE_FLAGS CFLAGS_LZMA LDFLAGS_LZMA;
-export -f EM_GNU_NANOSLEEP EM_GNU_STRCASESTR_LINEAR EM_RUST EM_RUST_FLAGS;
+export EM_FLAGS EM_FLAGS_SIMD EM_FLAGS_WASI EMCC_CFLAGS EM_CONFIGURE_FLAGS EM_CMAKE_FLAGS CFLAGS_LZMA LDFLAGS_LZMA;
+export -f EM_GNU_NANOSLEEP EM_GNU_STRCASESTR_LINEAR EM_RUST EM_RUST_FLAGS EM_GO;

@@ -279,7 +279,7 @@
 			"sources": [{ "path": "gclib", "url": "https://github.com/gpertea/gclib.git", "branch": "v0.12.8" }],
 			"programs": ["gffread"],
 			"description": "Parse and file .gff/.gtf files",
-			"categories": ["formats"],
+			"categories": ["annotation", "formats"],
 			"files": ["js", "wasm", "data"],
 			"versions": [
 				{
@@ -626,6 +626,19 @@
 			]
 		},
 		{
+			"name": "seqkit",
+			"url": "https://github.com/shenwei356/seqkit.git",
+			"programs": ["seqkit"],
+			"description": "Toolkit for FASTA/Q file manipulation",
+			"categories": ["formats", "utilities"],
+			"versions": [
+				{
+					"version": "2.14.0",
+					"branch": "v2.14.0"
+				}
+			]
+		},
+		{
 			"name": "seqtk",
 			"url": "https://github.com/lh3/seqtk.git",
 			"programs": ["seqtk"],
@@ -687,6 +700,20 @@
 				{
 					"version": "2.0.4",
 					"branch": "2.0.4"
+				}
+			]
+		},
+		{
+			"name": "vcfanno",
+			"url": "https://github.com/brentp/vcfanno.git",
+			"programs": ["vcfanno"],
+			"description": "Annotate a VCF with other VCF/BED/tabixed files",
+			"categories": ["variants", "annotation"],
+			"files": ["js", "wasm", "data"],
+			"versions": [
+				{
+					"version": "0.3.10",
+					"branch": "v0.3.10"
 				}
 			]
 		},

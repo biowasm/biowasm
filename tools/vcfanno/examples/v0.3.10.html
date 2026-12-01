@@ -1,0 +1,36 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["vcfanno/0.3.10"], { printInterleaved: false });
+
+// Annotate variants with allele counts from ExAC, and the mean fitCons score over each variant
+// using a Lua function. The tabix-indexed sources and Lua functions are preloaded at /vcfanno/test
+await CLI.mount({
+	name: "conf.toml",
+	data: `
+[[annotation]]
+file = "/vcfanno/test/exac.vcf.gz"
+fields = ["AC_AFR", "AC_AMR", "AC_EAS"]
+ops = ["first", "first", "first"]
+
+[[annotation]]
+file = "/vcfanno/test/fitcons.bed.gz"
+names = ["fitcons_mean"]
+columns = [4]
+ops = ["lua:mean(vals)"]
+`
+});
+
+const output = await CLI.exec("vcfanno -lua /vcfanno/test/custom.lua conf.toml /vcfanno/test/query.vcf.gz");
+
+// Show the variants found in ExAC, with only the fields vcfanno added
+const added = ["AC_AFR", "AC_AMR", "AC_EAS", "fitcons_mean"];
+const variants = output.stdout.split("\n").filter(line => line.includes("AC_AFR="));
+document.getElementById("output").innerHTML = variants.map(line => {
+	const [chrom, pos, , ref, alt, , , info] = line.split("\t");
+	const fields = info.split(";").filter(field => added.includes(field.split("=")[0]));
+	return [chrom, pos, ref, alt, fields.join(";")].join("\t");
+}).join("\n");
+</script>
+
+<h4>Variants found in ExAC, annotated by <code>vcfanno</code>:</h4>
+<pre id="output">Loading...</pre>

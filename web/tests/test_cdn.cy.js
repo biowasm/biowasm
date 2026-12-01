@@ -80,6 +80,10 @@ const EXPECTED_OUTPUTS = {
 		`AC---GT\nACCCCGT`,
 		`TACGA [3,13]\nCGAC [9,15]\nACG [0,4]\nACG [0,14]\nCGA [5,9]\nAC [0,17]\nAC [0,11]\nCG [1,9]\nAC [4,17]\nAC [4,11]\nAC [11,14]\nAC [14,17]\nA [0,7]\nT [3,8]\nA [4,7]\nA [7,14]\nT [8,13]\nC [9,12]\nC [9,18]`
 	],
+	"tools/seqkit/examples/v2.14.0.html": [
+		`chr1	15	53.33\nchr2	15	46.67`,
+		`seqID	patternName	pattern	strand	start	end	matched\nchr1	GTCGTA	GTCGTA	+	7	12	GTCGTA`
+	],
 	"tools/seqtk/examples/v1.2.html": [`chr1	15	5	4	4	2	0	0	0	4	0	0	0\nchr2	15	6	5	2	2	0	0	0	2	0	0	0`],
 	"tools/seqtk/examples/v1.3.html": [`chr1	15	5	4	4	2	0	0	0	4	0	0	0\nchr2	15	6	5	2	2	0	0	0	2	0	0	0`],
 	"tools/seqtk/examples/v1.4.html": [
@@ -109,6 +113,9 @@ const EXPECTED_OUTPUTS = {
 	"tools/ViralConsensus/examples/0.0.4.html": ["AAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTC"],
 	"tools/ViralConsensus/examples/0.0.5.html": ["AAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTC"],
 	"tools/ViralConsensus/examples/1.0.0.html": ["AAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTC"],
+	"tools/vcfanno/examples/v0.3.10.html": [
+		`1	30548	T	G	AC_AFR=0;AC_AMR=0;AC_EAS=0;fitcons_mean=0.074636\n1	69081	G	C	AC_AFR=0;AC_AMR=0;AC_EAS=0;fitcons_mean=0.061011\n1	69270	A	G	AC_AFR=166;AC_AMR=48;AC_EAS=114;fitcons_mean=0.487112\n1	69511	A	G	AC_AFR=4392;AC_AMR=6155;AC_EAS=8379;fitcons_mean=0.487112\n1	69897	T	C	AC_AFR=90;AC_AMR=28;AC_EAS=62;fitcons_mean=0.487112\n1	98683	G	A	AC_AFR=0;AC_AMR=0;AC_EAS=0;fitcons_mean=0.061011`
+	],
 	"tools/wgsim/examples/a12da3375ff3b51a5594d4b6fa35591173ecc229.html": [`chr1_5_9_0:0:0_0:0:0_0/2\nACGAC\n+\n22222\n@chr1_9_13_0:0:0_0:0:0_1/2\nCTAGC\n+\n22222\n@chr1_6_10_0:0:0_0:0:0_2/2\nAGTCG\n+\n22222\n@chr2_8_12_1:0:0_0:0:0_0/2\nTGGTA\n+\n22222\n@chr2_4_8_0:0:0_0:0:0_1/2\nATCAT\n+\n22222\n@chr2_2_6_0:0:0_0:0:0_2/2\nGATCG\n+\n22222`],
 
 	// Test code examples from docs

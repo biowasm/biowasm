@@ -5,10 +5,12 @@ node_modules/
 .DS_Store
 .svelte-kit/
 .cloudflare/
-tools/muscle/src-v3/
-.idea/
 tool-ranking/
 .wrangler/
+.gocache
+.gowasm/
+pipeline/
+pipelines/
 
 # Tool sources are cloned on demand by bin/fetch.sh
 tools/*/src/
