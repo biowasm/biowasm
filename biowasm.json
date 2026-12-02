@@ -36,6 +36,19 @@
 			]
 		},
 		{
+			"name": "amrfinderplus",
+			"url": "https://github.com/ncbi/amr.git",
+			"programs": ["amr_report", "dna_mutation", "fasta_check", "fasta_extract", "fasta2parts", "gff_check"],
+			"description": "Components of AMRFinderPlus: call acquired antimicrobial resistance genes from BLAST output against NCBI's reference database",
+			"categories": ["annotation", "variants"],
+			"versions": [
+				{
+					"version": "4.2.7",
+					"branch": "amrfinder_v4.2.7"
+				}
+			]
+		},
+		{
 			"name": "ASTER",
 			"url": "https://github.com/chaoszhang/ASTER.git",
 			"programs": ["astral", "astral-pro", "wastral", "caster-site", "caster-pair"],
@@ -177,6 +190,19 @@
 			]
 		},
 		{
+			"name": "diamond",
+			"url": "https://github.com/bbuchfink/diamond.git",
+			"programs": ["diamond", "diamond-simd"],
+			"description": "Accelerated protein sequence aligner (BLASTP/BLASTX)",
+			"categories": ["alignment", "proteins"],
+			"versions": [
+				{
+					"version": "2.2.8",
+					"branch": "v2.2.8"
+				}
+			]
+		},
+		{
 			"name": "fastp",
 			"url": "https://github.com/OpenGene/fastp.git",
 			"programs": ["fastp"],
@@ -253,7 +279,7 @@
 			"sources": [{ "path": "gclib", "url": "https://github.com/gpertea/gclib.git", "branch": "v0.12.8" }],
 			"programs": ["gffread"],
 			"description": "Parse and file .gff/.gtf files",
-			"categories": ["formats"],
+			"categories": ["annotation", "formats"],
 			"files": ["js", "wasm", "data"],
 			"versions": [
 				{
@@ -335,6 +361,20 @@
 				{
 					"version": "0.0.3",
 					"branch": "v0.0.3"
+				}
+			]
+		},
+		{
+			"name": "infernal",
+			"url": "https://github.com/EddyRivasLab/infernal",
+			"sources": [{ "path": "easel", "url": "https://github.com/EddyRivasLab/easel.git", "branch": "infernal-1.1.5" }, { "path": "hmmer", "url": "https://github.com/EddyRivasLab/hmmer.git", "branch": "infernal-1.1.5" }, { "path": "simde", "url": "https://github.com/simd-everywhere/simde.git", "branch": "v0.8.2" }],
+			"programs": ["cmalign", "cmbuild", "cmcalibrate", "cmemit", "cmfetch", "cmscan", "cmsearch", "cmstat", "cmconvert", "cmpress"],
+			"description": "Searches DNA sequence databases for RNA structure and sequence similarities using covariance models",
+			"categories": ["alignment"],
+			"versions": [
+				{
+					"version": "1.1.5",
+					"branch": "infernal-1.1.5"
 				}
 			]
 		},
@@ -522,6 +562,32 @@
 			]
 		},
 		{
+			"name": "perbase",
+			"url": "https://github.com/sstadick/perbase",
+			"programs": ["perbase"],
+			"description": "Fast Rust tool for per-base depth and nucleotide pileup analysis of BAM/CRAM files",
+			"categories": ["alignment", "quality-control"],
+			"versions": [
+				{
+					"version": "1.4.1",
+					"branch": "v1.4.1"
+				}
+			]
+		},
+		{
+			"name": "rammap",
+			"url": "https://github.com/jwanglab/rammap",
+			"programs": ["rammap"],
+			"description": "Pure-Rust SIMD sequence aligner and read mapper that mirrors minimap2's interface and output",
+			"categories": ["alignment"],
+			"versions": [
+				{
+					"version": "1.2.0",
+					"branch": "v1.2.0"
+				}
+			]
+		},
+		{
 			"name": "samtools",
 			"url": "https://github.com/samtools/samtools.git",
 			"programs": ["samtools"],
@@ -569,6 +635,19 @@
 				{
 					"version": "2017.10.18",
 					"branch": "dc419887c246e6da4f21847cbd6c48edab446e14"
+				}
+			]
+		},
+		{
+			"name": "seqkit",
+			"url": "https://github.com/shenwei356/seqkit.git",
+			"programs": ["seqkit"],
+			"description": "Toolkit for FASTA/Q file manipulation",
+			"categories": ["formats", "utilities"],
+			"versions": [
+				{
+					"version": "2.14.0",
+					"branch": "v2.14.0"
 				}
 			]
 		},
@@ -634,6 +713,20 @@
 				{
 					"version": "2.0.4",
 					"branch": "2.0.4"
+				}
+			]
+		},
+		{
+			"name": "vcfanno",
+			"url": "https://github.com/brentp/vcfanno.git",
+			"programs": ["vcfanno"],
+			"description": "Annotate a VCF with other VCF/BED/tabixed files",
+			"categories": ["variants", "annotation"],
+			"files": ["js", "wasm", "data"],
+			"versions": [
+				{
+					"version": "0.3.10",
+					"branch": "v0.3.10"
 				}
 			]
 		},

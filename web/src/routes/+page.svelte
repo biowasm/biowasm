@@ -6,6 +6,14 @@ import CONFIG from "@/biowasm.json";
 
 const NB_PACKAGES = CONFIG.tools.filter(t => t.listed !== false).length;
 
+// Languages that tools are compiled from, shown under the title with the colors GitHub uses for them
+const LANGUAGES = [
+	{ name: "C", color: "#555555" },
+	{ name: "C++", color: "#f34b7d" },
+	{ name: "Rust", color: "#dea584" },
+	{ name: "Go", color: "#00add8" }
+];
+
 const WHY = [
 	{ icon: "piggy-bank", title: "Reduce cloud costs", text: "Run computations in each user's browser; no cloud infra to manage, and costs don't grow with usage." },
 	{ icon: "shield-lock", title: "Data privacy", text: "Files are analyzed on the user's device and never uploaded, which is essential for clinical usage." },
@@ -44,7 +52,14 @@ const USERS = [
 	<div class="row align-items-center gx-0 gx-lg-5 gy-4">
 		<div class="col-lg-5">
 			<h1 class="fs-2 fw-bold mb-3">Run bioinformatics tools in your browser</h1>
-			<p class="fs-5 mb-4">Use command-line tools in your web apps with just a few lines of code. Powered by WebAssembly.</p>
+			<p class="fs-5 mb-3">Use command-line tools in your web apps with just a few lines of code. Powered by WebAssembly.</p>
+			<div class="languages d-flex flex-wrap mb-4">
+				{#each LANGUAGES as language}
+					<span class="language d-inline-flex align-items-center rounded-pill border bg-body fw-medium">
+						<span class="language-dot rounded-circle" style:background={language.color}></span>{language.name}
+					</span>
+				{/each}
+			</div>
 			<div class="d-flex flex-wrap gap-2">
 				<a href="/documentation" class="btn btn-primary" type="button">
 					Get Started <Icon name="arrow-right" />
@@ -109,7 +124,7 @@ const USERS = [
 		<div class="h-100 p-5 rounded-3">
 			<h2 class="fs-4 fw-bold">Supported Tools</h2>
 			<p>
-				Biowasm supports many C/C++ bioinformatics tools (<LinkPackage tool="samtools" />, <LinkPackage tool="bedtools" />, <LinkPackage tool="bcftools" />, <LinkPackage tool="bowtie2" />, <LinkPackage tool="minimap2" />, <LinkPackage tool="fastp" />, <LinkPackage tool="wgsim" />, etc.)
+				Biowasm supports many C, C++, Rust and Go bioinformatics tools (<LinkPackage tool="samtools" />, <LinkPackage tool="bedtools" />, <LinkPackage tool="bcftools" />, <LinkPackage tool="bowtie2" />, <LinkPackage tool="minimap2" />, <LinkPackage tool="fastp" />, <LinkPackage tool="wgsim" />, <LinkPackage tool="perbase" />, <LinkPackage tool="rammap" />, <LinkPackage tool="seqkit" />, etc.)
 				and general data wrangling utilities (<LinkPackage tool="jq" />, <LinkPackage tool="gawk" />, <LinkPackage tool="grep" />, <LinkPackage tool="sed" />, etc.)
 			</p>
 			<a href={CONFIG.url} class="btn btn-outline-primary" type="button">
@@ -128,6 +143,19 @@ const USERS = [
 }
 .users-title {
 	letter-spacing: 0.05em;
+}
+.languages {
+	gap: 0.375rem;
+}
+.language {
+	gap: 0.4rem;
+	padding: 0.2rem 0.65rem 0.2rem 0.5rem;
+	font-size: 0.8125rem;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+.language-dot {
+	width: 0.5rem;
+	height: 0.5rem;
 }
 .app:hover {
 	background: var(--bs-tertiary-bg);
