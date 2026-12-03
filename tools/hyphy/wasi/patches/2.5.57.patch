@@ -1,0 +1,12 @@
+diff --git a/src/mains/unix.cpp b/src/mains/unix.cpp
+index 8eed24af..29fc5e6d 100644
+--- a/src/mains/unix.cpp
++++ b/src/mains/unix.cpp
+@@ -43,7 +43,6 @@ using namespace hy_global;
+ #if defined __MINGW32__
+     #include <shlwapi.h>
+ #else
+-    #include <termios.h>
+     #include <signal.h>
+     #include <unistd.h>
+     #include <sys/stat.h>

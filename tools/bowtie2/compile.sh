@@ -2,6 +2,10 @@
 
 set -e
 
+# The Makefile stamps the build host and time into the binary; fix both so builds are byte-identical
+sed -i 's|$${HOSTNAME:-`hostname`}|biowasm|' Makefile
+sed -i "s|date -u|date -u -d @$SOURCE_DATE_EPOCH|" Makefile
+
 # Remove unneeded files to keep .data files small so they load quickly
 rm example/reads/combined_reads.bam
 rm example/reads/longreads.fq

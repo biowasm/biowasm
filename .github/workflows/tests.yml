@@ -28,6 +28,23 @@ jobs:
           npm install
           npm run test
 
+  wasi:
+    runs-on: ubuntu-latest
+    name: WASI
+    steps:
+      - name: Checkout biowasm repo
+        uses: actions/checkout@v3
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Install wasmtime
+        run: |
+          curl https://wasmtime.dev/install.sh -sSf | bash -s -- --version v51.0.0
+          echo "$HOME/.wasmtime/bin" >> $GITHUB_PATH
+
+      - name: Run tests
+        run: bin/test_wasi.sh stg
+
   refs:
     runs-on: ubuntu-latest
     name: Tool refs

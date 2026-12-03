@@ -32,6 +32,9 @@ EOF
 )
 EMCC_CFLAGS=$(echo $EMCC_CFLAGS)  # Remove whitespace
 
+# Fixes __DATE__ and __TIME__, so that two builds of the same version are byte-identical
+SOURCE_DATE_EPOCH=1796083200  # Dec 1 2026
+
 # Without this, autoconf guesses the build machine's triplet and configures for it instead
 EM_CONFIGURE_FLAGS="--host=wasm32-unknown-emscripten"
 
@@ -91,6 +94,79 @@ function EM_GO() {
 	export GOFLAGS=-buildvcs=false GOTOOLCHAIN=local
 }
 
+WASI_CONFIGURE_FLAGS="--host=wasm32-wasi"
+WASI_CMAKE_FLAGS="-DCMAKE_TOOLCHAIN_FILE=/opt/wasi-sdk/share/cmake/wasi-sdk-p1.cmake"
+# Emulate process IDs/CPU clocks/signals/mmap/ru_maxrss since not supported otherwise
+WASI_CFLAGS="-D_WASI_EMULATED_GETPID -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_MMAN -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Dru_maxrss=ru_utime.tv_sec*0"
+WASI_LDFLAGS="-lwasi-emulated-getpid -lwasi-emulated-process-clocks -lwasi-emulated-signal -lwasi-emulated-mman -lwasi-extras -lc-printscan-long-double -Wl,--wrap=chmod -Wl,--unresolved-symbols=ignore-all -Wl,-z,stack-size=5242880 -Wl,--strip-debug"
+# For tools written with x86 SSE calls: Emscripten's headers turn those into WebAssembly SIMD
+WASI_SIMD_CFLAGS="-msimd128 -D__SSE__ -D__SSE2__ -D__SSE3__ -D__SSSE3__ -D__SSE4_1__ -isystem $EMSDK/upstream/emscripten/system/include/compat"
+# For tools that use C++ exceptions. Their programs need a runtime with WebAssembly exception handling (wasmtime and Node have it)
+WASI_EXCEPTIONS_CFLAGS="-fwasm-exceptions -mllvm -wasm-use-legacy-eh=false"
+WASI_EXCEPTIONS_LDFLAGS="-fwasm-exceptions -lunwind"
+# Rust tools: like EM_RUST, for Rust's WASI target
+function WASI_RUST() {
+	echo "Running WASI_RUST..."
+	command -v cargo > /dev/null || {
+		curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "${RUST_VERSION:-1.91.0}"
+		. "$HOME/.cargo/env"
+	}
+	rustup target add wasm32-wasip1
+}
+
+# Functions that wasi-sdk's libc lacks or that always fail there (mkstemp, popen, getuid, umask...)
+WASI_EXTRAS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/wasi-extras.c"
+# Install wasi-sdk on first use, plus the libraries many tools need, so -lz, -lbz2, -llzma and -lsqlite3 just work
+function WASI_SDK() {
+	echo "Running WASI_SDK..."
+	export PATH="/opt/wasi-sdk/bin:$PATH"
+	export CC=wasm32-wasip1-clang CXX=wasm32-wasip1-clang++ AR=llvm-ar RANLIB=llvm-ranlib
+	local sysroot=/opt/wasi-sdk/share/wasi-sysroot
+	local dirs="--prefix=$sysroot --libdir=$sysroot/lib/wasm32-wasip1 --includedir=$sysroot/include/wasm32-wasip1"
+	if [[ ! -e $sysroot/lib/wasm32-wasip1/libsqlite3.a ]]; then
+		mkdir -p /opt/wasi-sdk
+		curl -sSfL "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-$(uname -m | sed s/aarch64/arm64/)-linux.tar.gz" \
+			| tar -xz -C /opt/wasi-sdk --strip-components=1
+
+		(
+			cd /tmp
+			curl -sSfL https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz | tar -xz
+			cd zlib-1.3.1
+			./configure --static $dirs
+			make install
+		)
+		(
+			cd /tmp
+			curl -sSfL https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz | tar -xz
+			cd bzip2-1.0.8
+			make libbz2.a CC=$CC AR=$AR RANLIB=$RANLIB
+			cp libbz2.a $sysroot/lib/wasm32-wasip1/
+			cp bzlib.h $sysroot/include/wasm32-wasip1/
+		)
+		(
+			cd /tmp
+			curl -sSfL https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.gz | tar -xz
+			cd xz-5.8.4
+			./configure $WASI_CONFIGURE_FLAGS $dirs --disable-shared --disable-threads --disable-nls --disable-doc --disable-scripts \
+				--disable-xz --disable-xzdec --disable-lzmadec --disable-lzmainfo --disable-lzma-links
+			make install
+		)
+		(
+			cd /tmp
+			curl -sSfL https://www.sqlite.org/2024/sqlite-autoconf-3460000.tar.gz | tar -xz
+			cd sqlite-autoconf-3460000
+			$CC -O2 $WASI_CFLAGS -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION -c sqlite3.c
+			$AR rcs $sysroot/lib/wasm32-wasip1/libsqlite3.a sqlite3.o
+			cp sqlite3.h $sysroot/include/wasm32-wasip1/
+		)
+	fi
+
+	# Rebuilt every time, so that a change to wasi-extras.c is picked up
+	cp "${WASI_EXTRAS%.c}.h" $sysroot/include/wasm32-wasip1/
+	$CC -O2 -c "$WASI_EXTRAS" -o /tmp/wasi-extras.o
+	$AR rcs $sysroot/lib/wasm32-wasip1/libwasi-extras.a /tmp/wasi-extras.o
+}
+
 # Shared LZMA flags
 LZMA_VERSION="5.2.5"
 DIR_LZMA=../../htslib/src/xz-${LZMA_VERSION}/src/liblzma
@@ -98,5 +174,5 @@ CFLAGS_LZMA="-I${DIR_LZMA}/api -I${DIR_LZMA}/api/lzma"
 LDFLAGS_LZMA="-L${DIR_LZMA}/.libs"
 
 # Export vars and functions
-export EM_FLAGS EM_FLAGS_SIMD EM_FLAGS_GO EMCC_CFLAGS EM_CONFIGURE_FLAGS EM_CMAKE_FLAGS CFLAGS_LZMA LDFLAGS_LZMA;
-export -f EM_GNU_NANOSLEEP EM_GNU_STRCASESTR_LINEAR EM_RUST EM_RUST_FLAGS EM_GO;
+export SOURCE_DATE_EPOCH EM_FLAGS EM_FLAGS_SIMD EM_FLAGS_GO EMCC_CFLAGS EM_CONFIGURE_FLAGS EM_CMAKE_FLAGS CFLAGS_LZMA LDFLAGS_LZMA WASI_CONFIGURE_FLAGS WASI_CMAKE_FLAGS WASI_CFLAGS WASI_LDFLAGS WASI_SIMD_CFLAGS WASI_EXCEPTIONS_CFLAGS WASI_EXCEPTIONS_LDFLAGS WASI_EXTRAS;
+export -f EM_GNU_NANOSLEEP EM_GNU_STRCASESTR_LINEAR EM_RUST EM_RUST_FLAGS EM_GO WASI_SDK WASI_RUST;

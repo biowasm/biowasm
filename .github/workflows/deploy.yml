@@ -17,6 +17,10 @@ on:
         description: "Versions to compile (comma-separated; 'all' for every version of each tool)"
         required: true
         default: "all"
+      wasi:
+        description: "Build WASI binaries"
+        type: boolean
+        default: false
 
 jobs:
   deploy:
@@ -49,7 +53,7 @@ jobs:
         if: ${{ github.event.inputs.tools_to_compile != 'none' }}
         run: |
           apt-get update && apt-get install -yqq autoconf liblzma-dev zlib1g-dev
-          bin/compile.py --tools ${{ github.event.inputs.tools_to_compile }} --env ${{ github.event.inputs.env }} --versions ${{ github.event.inputs.versions }}
+          bin/compile.py --tools ${{ github.event.inputs.tools_to_compile }} --env ${{ github.event.inputs.env }} --versions ${{ github.event.inputs.versions }} ${{ github.event.inputs.wasi == 'true' && '--wasi' || '' }}
 
       # Turns build/ into the manifest and the `wrangler kv bulk put` payloads. Separate from
       # compile.py because the manifest records what is live in KV, which the deploy decides
@@ -92,6 +96,14 @@ jobs:
       # ------------------------------------------------------------------------
       # Save changes to manifest (only after successful deploy!)
       # ------------------------------------------------------------------------
+      # The branch can move during a long build, and a push from the old copy is rejected.
+      # The check stops the job if the manifest edits didn't merge cleanly
+      - name: Pick up commits pushed during the build
+        if: ${{ github.event.inputs.tools_to_compile != 'none' }}
+        run: |
+          git pull --rebase --autostash origin ${{ github.ref_name }}
+          git diff --check
+
       - name: Save changes to manifest.json (${{ github.event.inputs.env }})
         if: ${{ github.event.inputs.tools_to_compile != 'none' }}
         uses: stefanzweifel/git-auto-commit-action@v5

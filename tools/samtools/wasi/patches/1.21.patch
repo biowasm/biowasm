@@ -1,0 +1,49 @@
+--- a/bam_index.c
++++ b/bam_index.c
+@@ -96,7 +96,7 @@
+         case 'm': csi = 1; min_shift = atoi(optarg); break;
+         case 'M': multiple = 1; break;
+         case 'o': fn_idx = optarg; break;
+-        case '@': n_threads = atoi(optarg); break;
++        case '@': break; // threads are not supported, so ignore thread parameters
+         default:
+             index_usage(stderr);
+             return 1;
+--- a/bam_sort.c
++++ b/bam_sort.c
+@@ -3119,10 +3119,9 @@
+         in_mem[i].from = pos;
+         in_mem[i].to = pos + w[i].buf_len;
+         pos += w[i].buf_len; rest -= w[i].buf_len;
+-        pthread_create(&tid[i], &attr, worker, &w[i]);
++        worker(&w[i]);
+     }
+     for (i = 0; i < n_threads; ++i) {
+-        pthread_join(tid[i], 0);
+         if (w[i].error != 0) {
+             errno = w[i].error;
+             print_error_errno("sort", "failed to sort block %d", i);
+--- a/sam_opts.c
++++ b/sam_opts.c
+@@ -88,7 +88,7 @@
+             free(ref);
+             break;
+         } else if (strcmp(lopt->name, "threads") == 0) {
+-            ga->nthreads = atoi(optarg);
++            ga->nthreads = 0; // threads are not supported, so ignore thread parameters
+             break;
+         } else if (strcmp(lopt->name, "write-index") == 0) {
+             ga->write_index = 1;
+diff --git a/version.sh b/version.sh
+index 618a098..1ffa1bc 100755
+--- a/version.sh
++++ b/version.sh
+@@ -30,7 +30,7 @@ VERSION=1.21
+ if [ -e .git ]
+ then
+     # If we ever get to 10.x this will need to be more liberal
+-    VERSION=`git describe --match '[0-9].[0-9]*' --dirty --always`
++    VERSION=`git describe --match '[0-9].[0-9]*' --always`
+ fi
+ 
+ echo $VERSION

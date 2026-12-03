@@ -1,0 +1,7 @@
+# Align three reads to a 500-base reference whose index is next to this file (v2.4.2.*.bt2, made with bowtie2-build)
+for part in 1 2 3 4 rev.1 rev.2; do
+	cp "$(dirname "$0")/v2.4.2.$part.bt2" index.$part.bt2
+done
+printf '@read1\nCGGAGGCTAAACAGCTTTGGACGCCTTGGAGAACCTGGCGCATTCCACTG\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n@read2_reverse\nCAACGCGGGGCGTCAAGGCGAATAGTAGCAGTGGGGGTATGTGTTACGTC\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n@read3_mismatch\nGGTCGCTCTCGACGGAATGCTGCTAAGGTGCAATGACCTGTCAACACCCG\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n' > reads.fq
+
+bowtie2-align-s -x index -U reads.fq --no-hd

@@ -7,6 +7,8 @@ usage="Do not call compile.sh directly; see README"
 DIR_TOOL=${1?$usage}
 # Exported so a tool's compile.sh can build versions differently
 export BRANCH=${2?$usage}
+# "wasi" builds tools/<tool>/wasi (its compile.sh, patches/ and build/) instead of tools/<tool>
+VARIANT=${3:-.}
 TOOL=$(basename $DIR_TOOL)
 
 
@@ -27,12 +29,12 @@ function log() {
 # Prepare build folder. Empty it first: otherwise a failed build leaves the previous
 # version's files behind and they get copied out as if they were freshly built.
 cd $DIR_TOOL
-mkdir -p build/
-rm -f build/*
+mkdir -p $VARIANT/build/
+rm -f $VARIANT/build/*
 cd src/
 
 # Apply patches, if any
-patch_file=../patches/${BRANCH}.patch
+patch_file=../$VARIANT/patches/${BRANCH}.patch
 if [[ -f "$patch_file" ]]; then
 	log "Applying patch file <$patch_file>..."
 	git apply -v $patch_file
@@ -46,6 +48,20 @@ fi
 # ------------------------------------------------------------------------------
 
 log "Compiling..."
+if [[ $VARIANT == wasi ]]; then
+	WASI_SDK
+	../wasi/compile.sh || exit 1
+
+	# wasmtime refuses a program that imports anything from outside WASI preview 1
+	for wasm in ../wasi/build/*.wasm; do
+		imports=$("$(em-config BINARYEN_ROOT)/bin/wasm-dis" $wasm | grep '(import "') || exit 1
+		if echo "$imports" | grep -v '(import "wasi_snapshot_preview1"'; then
+			echo "ERROR: $wasm has non-WASI imports" >&2
+			exit 1
+		fi
+	done
+	exit 0
+fi
 ../compile.sh
 
 # Finalize glue code (there can be more than one program per tool, e.g. coreutils has many utilities)

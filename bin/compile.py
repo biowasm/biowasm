@@ -82,13 +82,23 @@ def compile(tool, versions=[], level=0):
 		LEVEL = level
 
 		dir_build = f"{DIR_BUILD}/{tool}/{version}"
-		exec(f"mkdir -p {dir_build}")
 
 		# Grab the source at this version's tag
 		if tool_url:
 			exec(f"bin/fetch.sh tools/{tool}/src {tool_url} {branch}")
 		for source in tool_sources:
 			exec(f"bin/fetch.sh tools/{tool}/{source['path']} {source['url']} {source['branch']}")
+
+		exec(f"mkdir -p {dir_build}")
+
+		if args.wasi:
+			exec(f"bin/compile.sh tools/{tool} {branch} wasi")
+			for program in programs:
+				if program.endswith("-simd"):
+					continue
+				exec(f"cp tools/{tool}/wasi/build/{program}.wasm {dir_build}/{program}.wasi.wasm")
+				exec(f"md5sum {dir_build}/{program}.wasi.wasm | sed 's|{DIR_BUILD}/||' >> {DIR_MANIFEST_TEMP}")
+			continue
 
 		exec(f"bin/compile.sh tools/{tool} {branch}")
 		for program in programs:
@@ -107,6 +117,7 @@ if __name__ == "__main__":
 	parser.add_argument("--tools", type=str, help="Tool to compile to WebAssembly")
 	parser.add_argument("--versions", type=str, help="Tool version(s), comma-separated; 'all' for every version of each tool", default="all")
 	parser.add_argument("--env", type=str, help="Environment (stg, prd)", default="stg")
+	parser.add_argument("--wasi", default=False, action="store_true", help="Build tools/<tool>/wasi")
 	args = parser.parse_args()
 
 	# Load configs

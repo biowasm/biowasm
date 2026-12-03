@@ -1,0 +1,66 @@
+diff --git a/hfile.c b/hfile.c
+index 99283760..885d726c 100644
+--- a/hfile.c
++++ b/hfile.c
+@@ -581,6 +581,8 @@ static int fd_flush(hFILE *fpv)
+         // Ignore invalid-for-fsync(2) errors due to being, e.g., a pipe,
+         // and operation-not-supported errors (Mac OS X)
+         if (ret < 0 && (errno == EINVAL || errno == ENOTSUP)) ret = 0;
++        // wasmtime reports EBADF when asked to sync stdout
++        if (ret < 0 && errno == EBADF) ret = 0;
+     } while (ret < 0 && errno == EINTR);
+     return ret;
+ }
+diff --git a/knetfile.c b/knetfile.c
+index f0a608ea..f2ce294c 100644
+--- a/knetfile.c
++++ b/knetfile.c
+@@ -41,7 +41,6 @@
+ #include <sys/types.h>
+ 
+ #ifndef _WIN32
+-#include <netdb.h>
+ #include <arpa/inet.h>
+ #include <sys/socket.h>
+ #include <sys/select.h>
+@@ -93,26 +92,7 @@ static int socket_wait(int fd, int is_read)
+ #  endif
+ static int socket_connect(const char *host, const char *port)
+ {
+-#define __err_connect(func) do { perror(func); freeaddrinfo(res); return -1; } while (0)
+-
+-	int ai_err, on = 1, fd;
+-	struct linger lng = { 0, 0 };
+-	struct addrinfo hints, *res = 0;
+-	memset(&hints, 0, sizeof(struct addrinfo));
+-	hints.ai_family = AF_UNSPEC;
+-	hints.ai_socktype = SOCK_STREAM;
+-	/* In Unix/Mac, getaddrinfo() is the most convenient way to get
+-	 * server information. */
+-	if ((ai_err = getaddrinfo(host, port, &hints, &res)) != 0) { hts_log_error("Can't resolve %s:%s: %s", host, port, gai_strerror(ai_err)); return -1; }
+-	if ((fd = socket(res->ai_family, res->ai_socktype, res->ai_protocol)) == -1) __err_connect("socket");
+-	/* The following two setsockopt() are used by ftplib
+-	 * (http://nbpfaus.net/~pfau/ftplib/). I am not sure if they
+-	 * necessary. */
+-	if (setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on)) == -1) __err_connect("setsockopt");
+-	if (setsockopt(fd, SOL_SOCKET, SO_LINGER, &lng, sizeof(lng)) == -1) __err_connect("setsockopt");
+-	if (connect(fd, res->ai_addr, res->ai_addrlen) != 0) __err_connect("connect");
+-	freeaddrinfo(res);
+-	return fd;
++	return -1;
+ }
+ #  ifdef __SUNPRO_C
+ #    pragma error_messages(off, E_END_OF_LOOP_CODE_NOT_REACHED)
+diff --git a/version.sh b/version.sh
+index be7b29cd..55f3403a 100755
+--- a/version.sh
++++ b/version.sh
+@@ -30,7 +30,7 @@ VERSION=1.10
+ if [ -e .git ]
+ then
+     # If we ever get to 10.x this will need to be more liberal
+-    VERSION=`git describe --match '[0-9].[0-9]*' --dirty`
++    VERSION=`git describe --match '[0-9].[0-9]*'`
+ fi
+ 
+ # Numeric version is for use in .dylib or .so libraries

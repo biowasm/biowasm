@@ -1,0 +1,166 @@
+diff --git a/src/inc/common.h b/src/inc/common.h
+index d97cb080c98..ae44d8fa18e 100644
+--- a/src/inc/common.h
++++ b/src/inc/common.h
+@@ -37,7 +37,6 @@
+ #include <strings.h>
+ #include <fcntl.h>
+ #include <assert.h>
+-#include <setjmp.h>
+ #include <time.h>
+ #include <math.h>
+ #include <errno.h>
+diff --git a/src/inc/htmshell.h b/src/inc/htmshell.h
+index dd586db761c..8637771f955 100644
+--- a/src/inc/htmshell.h
++++ b/src/inc/htmshell.h
+@@ -160,7 +160,6 @@ void htmlBadVar(char *varName);
+ void htmlImage(char *fileName, int width, int height);
+ /* Display centered image file. */
+ 
+-extern jmp_buf htmlRecover;  /* Error recovery jump. Exposed for cart's use. */
+ 
+ void htmlVaWarn(char *format, va_list args);
+ /* Write an error message.  (Generally you just call warn() or errAbort().
+diff --git a/src/inc/internet.h b/src/inc/internet.h
+index 8f34e9db343..2792504ec92 100644
+--- a/src/inc/internet.h
++++ b/src/inc/internet.h
+@@ -7,7 +7,6 @@
+ #include <sys/socket.h>
+ #include <netinet/in.h>
+ #include <arpa/inet.h>
+-#include <netdb.h>
+ 
+ #define IPV4MAPPED_PREFIX "::ffff:"
+ 
+diff --git a/src/lib/bbiRead.c b/src/lib/bbiRead.c
+index f1ae79923ce..affe4f90310 100644
+--- a/src/lib/bbiRead.c
++++ b/src/lib/bbiRead.c
+@@ -191,7 +191,7 @@ struct bbiChromIdSize *idSize;
+ AllocVar(idSize);
+ 
+ // first look for the given chrom name
+-if (!bptFileFind(bbi->chromBpt, chrom, strlen(chrom), idSize, sizeof(idSize)))
++if (!bptFileFind(bbi->chromBpt, chrom, strlen(chrom), idSize, sizeof(*idSize)))
+     {
+     if (bbi->aliasFunc)
+         {
+@@ -201,7 +201,7 @@ if (!bptFileFind(bbi->chromBpt, chrom, strlen(chrom), idSize, sizeof(idSize)))
+ 	for(; aliases; aliases = aliases->next)
+             {
+             char *alias = aliases->name;
+-            if (bptFileFind(bbi->chromBpt, alias, strlen(alias), idSize, sizeof(idSize)))
++            if (bptFileFind(bbi->chromBpt, alias, strlen(alias), idSize, sizeof(*idSize)))
+                 break;
+             }
+         if (aliases == NULL)   // did we run out of aliases to try?
+@@ -210,7 +210,7 @@ if (!bptFileFind(bbi->chromBpt, chrom, strlen(chrom), idSize, sizeof(idSize)))
+     else
+         {
+         // if chrom is not found and the chrom starts with "chr", try without "chr"
+-        if (!startsWith("chr", chrom) || !bptFileFind(bbi->chromBpt, &chrom[3], strlen(chrom) - 3, idSize, sizeof(idSize)))
++        if (!startsWith("chr", chrom) || !bptFileFind(bbi->chromBpt, &chrom[3], strlen(chrom) - 3, idSize, sizeof(*idSize)))
+             return NULL;
+         }
+     }
+diff --git a/src/lib/osunix.c b/src/lib/osunix.c
+index 9bb3f9fdcbb..e2741f04364 100644
+--- a/src/lib/osunix.c
++++ b/src/lib/osunix.c
+@@ -8,11 +8,8 @@
+ #include <sys/utsname.h>
+ #include <sys/time.h>
+ #include <sys/statvfs.h>
+-#include <pwd.h>
+-#include <termios.h>
+ #include "portable.h"
+ #include "portimpl.h"
+-#include <sys/wait.h>
+ #include <regex.h>
+ #include <utime.h>
+ #include <sys/resource.h>
+@@ -546,16 +543,6 @@ assert(sameString(simplifyPathToDir("a/b///"),"a/b"));
+ }
+ #endif /* DEBUG */
+ 
+-char *getUser()
+-/* Get user name */
+-{
+-uid_t uid = geteuid();
+-struct passwd *pw = getpwuid(uid);
+-if (pw == NULL)
+-    errnoAbort("getUser: can't get user name for uid %d", (int)uid);
+-return pw->pw_name;
+-}
+-
+ int mustFork()
+ /* Fork or abort. */
+ {
+@@ -565,33 +552,6 @@ if (childId == -1)
+ return childId;
+ }
+ 
+-int rawKeyIn()
+-/* Read in an unbuffered, unechoed character from keyboard. */
+-{
+-struct termios attr;
+-tcflag_t old;
+-char c;
+-
+-/* Set terminal to non-echoing non-buffered state. */
+-if (tcgetattr(STDIN_FILENO, &attr) != 0)
+-    errAbort("Couldn't do tcgetattr");
+-old = attr.c_lflag;
+-attr.c_lflag &= ~ICANON;
+-attr.c_lflag &= ~ECHO;
+-if (tcsetattr(STDIN_FILENO, TCSANOW, &attr) == -1)
+-    errAbort("Couldn't do tcsetattr");
+-
+-/* Read one byte */
+-if (read(STDIN_FILENO,&c,1) != 1)
+-   errnoAbort("rawKeyIn: I/O error");
+-
+-/* Put back terminal to how it was. */
+-attr.c_lflag = old;
+-if (tcsetattr(STDIN_FILENO, TCSANOW, &attr) == -1)
+-    errAbort("Couldn't do tcsetattr2");
+-return c;
+-}
+-
+ boolean isPipe(int fd)
+ /* determine in an open file is a pipe  */
+ {
+diff --git a/src/lib/udc.c b/src/lib/udc.c
+index b44ade370f9..1fd447581b4 100644
+--- a/src/lib/udc.c
++++ b/src/lib/udc.c
+@@ -38,7 +38,6 @@
+ #include "udc.h"
+ #include "hex.h"
+ #include <dirent.h>
+-#include <openssl/sha.h>
+ 
+ /* The stdio stream we'll use to output statistics on file i/o.  Off by default. */
+ FILE *udcLogStream = NULL;
+@@ -1042,18 +1041,7 @@ static void addElementToDy(struct dyString *dy, int maxLen, char *name)
+ /* add one element of a path to a dyString, hashing it if it's longer 
+  * than NAME_MAX */
+ {
+-if (strlen(name) > maxLen)
+-    {
+-    unsigned char hash[SHA_DIGEST_LENGTH];
+-    char newName[(SHA_DIGEST_LENGTH + 1) * 2];
+-
+-    SHA1((const unsigned char *)name, strlen(name), hash);
+-    hexBinaryString(hash,  SHA_DIGEST_LENGTH, newName, (SHA_DIGEST_LENGTH + 1) * 2);
+-    
+-    dyStringAppend(dy, newName);
+-    }
+-else
+-    dyStringAppend(dy, name);
++dyStringAppend(dy, name);
+ }
+ 
+ static char *longDirHash(char *cacheDir, char *name)

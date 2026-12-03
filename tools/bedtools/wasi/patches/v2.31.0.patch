@@ -1,0 +1,40 @@
+diff --git a/src/utils/htslib/knetfile.c b/src/utils/htslib/knetfile.c
+index 35de4066..de7764b8 100644
+--- a/src/utils/htslib/knetfile.c
++++ b/src/utils/htslib/knetfile.c
+@@ -40,7 +40,6 @@
+ #include <sys/types.h>
+ 
+ #ifndef _WIN32
+-#include <netdb.h>
+ #include <arpa/inet.h>
+ #include <sys/socket.h>
+ #include <sys/select.h>
+@@ -92,26 +91,7 @@ static int socket_wait(int fd, int is_read)
+ #  endif
+ static int socket_connect(const char *host, const char *port)
+ {
+-#define __err_connect(func) do { perror(func); freeaddrinfo(res); return -1; } while (0)
+-
+-	int ai_err, on = 1, fd;
+-	struct linger lng = { 0, 0 };
+-	struct addrinfo hints, *res = 0;
+-	memset(&hints, 0, sizeof(struct addrinfo));
+-	hints.ai_family = AF_UNSPEC;
+-	hints.ai_socktype = SOCK_STREAM;
+-	/* In Unix/Mac, getaddrinfo() is the most convenient way to get
+-	 * server information. */
+-	if ((ai_err = getaddrinfo(host, port, &hints, &res)) != 0) { hts_log_error("Can't resolve %s:%s: %s", host, port, gai_strerror(ai_err)); return -1; }
+-	if ((fd = socket(res->ai_family, res->ai_socktype, res->ai_protocol)) == -1) __err_connect("socket");
+-	/* The following two setsockopt() are used by ftplib
+-	 * (http://nbpfaus.net/~pfau/ftplib/). I am not sure if they
+-	 * necessary. */
+-	if (setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on)) == -1) __err_connect("setsockopt");
+-	if (setsockopt(fd, SOL_SOCKET, SO_LINGER, &lng, sizeof(lng)) == -1) __err_connect("setsockopt");
+-	if (connect(fd, res->ai_addr, res->ai_addrlen) != 0) __err_connect("connect");
+-	freeaddrinfo(res);
+-	return fd;
++	return -1;
+ }
+ #  ifdef __SUNPRO_C
+ #    pragma error_messages(off, E_END_OF_LOOP_CODE_NOT_REACHED)

@@ -1,0 +1,48 @@
+diff --git a/Makefile b/Makefile
+index f170d6bb..30a17c9a 100644
+--- a/Makefile
++++ b/Makefile
+@@ -113,7 +113,7 @@ PACKAGE_VERSION = 1.21
+ # $(shell), :=, etc are GNU Make-specific.  If you don't have GNU Make,
+ # comment out this conditional.
+ ifneq "$(wildcard .git)" ""
+-PACKAGE_VERSION := $(shell git describe --always --dirty)
++PACKAGE_VERSION := $(shell git describe --always)
+ DOC_VERSION :=  $(shell git describe --always)+
+ DOC_DATE := $(shell date +'%Y-%m-%d %R %Z')
+ 
+@@ -216,7 +216,7 @@ test check: test-no-plugins
+ endif  # PLUGINS_ENABLED
+ 
+ bcftools: $(OBJS) $(HTSLIB)
+-	$(CC) $(DYNAMIC_FLAGS) $(ALL_LDFLAGS) -o $@ $(OBJS) $(HTSLIB_LIB) -lm $(ALL_LIBS) $(GSL_LIBS) $(PERL_LIBS) -lpthread
++	$(CC) $(DYNAMIC_FLAGS) $(ALL_LDFLAGS) -o ../build/$@.js $(OBJS) $(HTSLIB_LIB) -lm $(ALL_LIBS) $(GSL_LIBS) $(PERL_LIBS) -lpthread
+ 
+ plugins: $(PLUGINS)
+ 
+diff --git a/main.c b/main.c
+index 14357373..76b52796 100644
+--- a/main.c
++++ b/main.c
+@@ -262,6 +262,8 @@ int _CRT_glob = 0;
+ 
+ int main(int argc, char *argv[])
+ {
++    optind = 1; opterr = 1; optopt = 0;
++
+     if (argc < 2) { usage(stderr); return 1; }
+ 
+     if (strcmp(argv[1], "version") == 0 || strcmp(argv[1], "--version") == 0 || strcmp(argv[1], "-v") == 0) {
+diff --git a/version.sh b/version.sh
+index 007c916a..b1b98bf4 100755
+--- a/version.sh
++++ b/version.sh
+@@ -30,7 +30,7 @@ VERSION=1.21
+ if [ -e .git ]
+ then
+     # If we ever get to 10.x this will need to be more liberal
+-    VERSION=`git describe --match '[0-9].[0-9]*' --dirty --always`
++    VERSION=`git describe --match '[0-9].[0-9]*' --always`
+ fi
+ 
+ echo $VERSION

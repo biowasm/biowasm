@@ -24,21 +24,37 @@ index 16f2cf58e9..0f7a8368e0 100644
  
  ../lib/$(MACHTYPE):
  	mkdir ../lib/$(MACHTYPE)
-diff --git a/src/lib/bPlusTree.c b/src/lib/bPlusTree.c
-index 4f5a999a2c..2f04d70626 100644
---- a/src/lib/bPlusTree.c
-+++ b/src/lib/bPlusTree.c
-@@ -354,8 +354,9 @@ if (keySize != bpt->keySize)
+diff --git a/src/lib/bbiRead.c b/src/lib/bbiRead.c
+index f1ae79923ce..affe4f90310 100644
+--- a/src/lib/bbiRead.c
++++ b/src/lib/bbiRead.c
+@@ -191,7 +191,7 @@ struct bbiChromIdSize *idSize;
+ AllocVar(idSize);
+ 
+ // first look for the given chrom name
+-if (!bptFileFind(bbi->chromBpt, chrom, strlen(chrom), idSize, sizeof(idSize)))
++if (!bptFileFind(bbi->chromBpt, chrom, strlen(chrom), idSize, sizeof(*idSize)))
+     {
+     if (bbi->aliasFunc)
+         {
+@@ -201,7 +201,7 @@ if (!bptFileFind(bbi->chromBpt, chrom, strlen(chrom), idSize, sizeof(idSize)))
+ 	for(; aliases; aliases = aliases->next)
+             {
+             char *alias = aliases->name;
+-            if (bptFileFind(bbi->chromBpt, alias, strlen(alias), idSize, sizeof(idSize)))
++            if (bptFileFind(bbi->chromBpt, alias, strlen(alias), idSize, sizeof(*idSize)))
+                 break;
+             }
+         if (aliases == NULL)   // did we run out of aliases to try?
+@@ -210,7 +210,7 @@ if (!bptFileFind(bbi->chromBpt, chrom, strlen(chrom), idSize, sizeof(idSize)))
+     else
+         {
+         // if chrom is not found and the chrom starts with "chr", try without "chr"
+-        if (!startsWith("chr", chrom) || !bptFileFind(bbi->chromBpt, &chrom[3], strlen(chrom) - 3, idSize, sizeof(idSize)))
++        if (!startsWith("chr", chrom) || !bptFileFind(bbi->chromBpt, &chrom[3], strlen(chrom) - 3, idSize, sizeof(*idSize)))
+             return NULL;
+         }
      }
- 
- /* Make sure the valSize matches what's in file. */
-+// FIXME: Otherwise, it errors out for valid bigBed files (don't see that issue when compile to binary)
- if (valSize != bpt->valSize)
--    errAbort("Value size mismatch between bptFileFind (valSize=%d) and %s (valSize=%d)",
-+    warn("Value size mismatch between bptFileFind (valSize=%d) and %s (valSize=%d)",
-     	valSize, bpt->fileName, bpt->valSize);
- 
- if (multi)
 diff --git a/src/lib/makefile b/src/lib/makefile
 index 2dc5d140a1..6f1f8e4c8a 100644
 --- a/src/lib/makefile
