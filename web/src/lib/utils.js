@@ -17,6 +17,11 @@ export function getFileSize(toolName, versionName, fileName) {
 	return SIZES[`${toolName}/${versionName}/${fileName}`] || null;
 }
 
+// 3610421 -> "3.6M"
+export function formatCount(count) {
+	return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(count);
+}
+
 export function formatSize(bytes) {
 	if(!bytes)
 		return "";

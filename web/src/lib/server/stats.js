@@ -16,6 +16,12 @@ export async function getStatsSummary(platform) {
 	return (await platform.env.CDN.get("STATS_SUMMARY", { type: "json" })) || {};
 }
 
+// Downloads across everything in the summary
+export async function getTotalDownloads(platform) {
+	const summary = await getStatsSummary(platform);
+	return Object.values(summary).reduce((sum, tool) => sum + tool.total, 0);
+}
+
 // Generate a mock summary for local development
 function getMockSummary() {
 	const summary = {};

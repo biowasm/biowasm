@@ -3,6 +3,9 @@ import { Icon } from "@sveltestrap/sveltestrap";
 import LinkPackage from "$components/LinkPackage.svelte";
 import AlignmentDemo from "$components/AlignmentDemo.svelte";
 import CONFIG from "@/biowasm.json";
+import { formatCount } from "$lib/utils";
+
+export let data;
 
 const NB_PACKAGES = CONFIG.tools.filter(t => t.listed !== false).length;
 
@@ -94,6 +97,39 @@ const USERS = [
 				<span class="app-tip">{@html app.text}</span>
 			</a>
 		{/each}
+	</div>
+</div>
+
+<!-- Two ways to load tools -->
+<div class="row g-4 justify-content-center mb-5">
+	<div class="col-md-6 col-lg-5 col-xl-4">
+		<div class="h-100 p-4 border rounded-3">
+			<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+				<span class="d-flex align-items-center gap-2">
+					<span class="why-icon d-inline-flex align-items-center justify-content-center rounded-3 flex-shrink-0">
+						<Icon name="cloud-arrow-down" />
+					</span>
+					<h2 class="fs-6 fw-bold mb-0">Use the free CDN</h2>
+				</span>
+				{#if data.nbDownloads}
+					<span class="badge rounded-pill bg-primary-subtle text-primary" title="{data.nbDownloads.toLocaleString()} downloads">{formatCount(data.nbDownloads)} downloads</span>
+				{/if}
+			</div>
+			<p class="text-muted mb-2">Load any tool from Biowasm with one script tag (no installation).</p>
+			<a href="/documentation" class="text-decoration-none">Get started <Icon name="arrow-right" /></a>
+		</div>
+	</div>
+	<div class="col-md-6 col-lg-5 col-xl-4">
+		<div class="h-100 p-4 border rounded-3">
+			<div class="d-flex align-items-center gap-2 mb-2">
+				<span class="why-icon d-inline-flex align-items-center justify-content-center rounded-3 flex-shrink-0">
+					<Icon name="hdd-network" />
+				</span>
+				<h2 class="fs-6 fw-bold mb-0">Host the WebAssembly files yourself</h2>
+			</div>
+			<p class="text-muted mb-2">Download a bioinformatics tool's wasm file from the Packages page.</p>
+			<a href="/documentation#no-cdn" class="text-decoration-none">How-to guide <Icon name="arrow-right" /></a>
+		</div>
 	</div>
 </div>
 

@@ -3,6 +3,7 @@ import { goto } from "$app/navigation";
 import { page } from "$app/stores";
 import { Badge, Breadcrumb, BreadcrumbItem, Button, Icon } from "@sveltestrap/sveltestrap";
 import CONFIG from "@/biowasm.json";
+import { formatCount } from "$lib/utils";
 
 export let data;
 
@@ -50,7 +51,7 @@ function getRepo(tool, version) {
 		<BreadcrumbItem>
 			{#if tool == null}
 				Packages
-				<small class="fs-6 fw-normal text-muted ms-2">{nbPackages} packages</small>
+				<small class="fs-6 fw-normal text-muted ms-2">{nbPackages} packages{#if data.nbDownloads}<span class="mx-1">&bullet;</span>{formatCount(data.nbDownloads)} downloads{/if}</small>
 			{:else}
 				<a href="{CONFIG.url}">Packages</a>
 			{/if}
