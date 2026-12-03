@@ -65,14 +65,15 @@ function expect() {
 # Expected outputs
 # ------------------------------------------------------------------------------
 
-expect tools/htslib/wasi/examples/1.21.sh \
+expect tools/htslib/wasi/examples/1.25.sh \
 	$'chr1\t300\t400\tB' \
 	$'regions.bed.gz:\tBED BGZF-compressed genomic region data'
 
-expect tools/samtools/wasi/examples/1.21.sh \
+expect tools/samtools/wasi/examples/1.25.sh \
 	$'x1\t0\tref2\t1\t30\t20M\t*\t0\t0\tAGGTTTTATAAAACAAATAA\t????????????????????' \
 	$'x6\t0\tref2\t14\t30\t23M\t*\t0\t0\tTAATTAAGTCTACAGAGCAACTA\t???????????????????????' \
-	"12 + 0 mapped (100.00% : N/A)"
+	"12 + 0 mapped (100.00% : N/A)" \
+	"all        all            12  01cb6d77  121c317a  5ab9b77f  01cb6d77  49ca66fe"
 
 expect tools/seqtk/wasi/examples/v1.4.sh \
 	$'>r1\nTGCAACGT' \
@@ -90,7 +91,7 @@ expect tools/gfatools/wasi/examples/30ea19b3d513e7bf77b2e8d9a185b88f17eb2a2b.sh 
 	"Total segment length: 8" \
 	"GGCC"
 
-expect tools/bcftools/wasi/examples/1.21.sh \
+expect tools/bcftools/wasi/examples/1.25.sh \
 	$'chr1:200\tC\tT' \
 	$'number of records:\t3'
 
@@ -98,7 +99,7 @@ expect tools/bwa/wasi/examples/v0.7.19.sh \
 	$'read1\t0\tchr1\t31\t60\t100M' \
 	$'read2\t16\tchr1\t201\t60\t100M'
 
-expect tools/minimap2/wasi/examples/v2.22.sh \
+expect tools/minimap2/wasi/examples/v2.31.sh \
 	$'read1\t0\tchr1\t31\t60\t100M' \
 	$'read3\t0\tchr1\t381\t60\t100M'
 
@@ -166,9 +167,10 @@ expect tools/jq/wasi/examples/jq-1.7.sh \
 	$'17\t100338' \
 	'["BRCA1","CFTR"]'
 
-expect tools/kalign/wasi/examples/v3.3.1.sh \
-	$'>1aab_\nGKGDPKKPRG-KMSSYAFFVQTSREEHKKKHPDASVNFSEFSKKCSERWKTMSAKEKGKF\nEDMAKADKARYEREMKTY-IPPKGE---------' \
-	$'>2lef_A\n-----MHI---KKPLNAFMLYMKEMRANVVAESTLKESAAINQILGRRWHALSREEQAKY\nYELARKERQLHMQLYPGWSARDNYGKKKKRKREK'
+expect tools/kalign/wasi/examples/v4.0.0.sh \
+	$'>1aab_\n---GKGDPKKPRGKMSSYAFFVQTSREEHKKKHPDASVNFSEFSKKCSERWKTMSAKEKG\nKFEDMAKADKARYEREMKTYIPPKGE----------' \
+	$'>2lef_A\n------M--HIKKPLNAFMLYMKEMRANVVAESTLKES--AAINQILGRRWHALSREEQA\nKYYELARKERQLHMQLYPGWSARDNYGKKKKRKREK' \
+	$'>1aab_\n------GKGDPKKPRGKMSSYAFFVQTSREEHKKKHPDASVNFSEFSKKCSERWKTMSAK\nEKGKFEDMAKADKARYEREMKTYIPPKG----E------'
 
 expect tools/libarchive/wasi/examples/v3.7.2.sh \
 	"      128  01-01-26 11:00   notes/seqs.fa" \
@@ -206,7 +208,7 @@ expect tools/cawlign/wasi/examples/0.1.0.sh \
 	$'>partial\n----------ATCCGCGAAATGCAGTCAAATCAGGCACTAGTCAATATTCAACACTTGAATGCCAAACTATACCT---------------' \
 	$'>deletion\nTGCCTGGTACATCCGCGAAATGCAGTCAAACCAGGCACTA------ATTCAACATTTGAATGCCAAACTATACCTGTTTAGCCGTGTGTA'
 
-expect tools/fastp/wasi/examples/v0.20.1.sh \
+expect tools/fastp/wasi/examples/v1.4.0.sh \
 	$'@bad_tail\nAATGGCTGCTATTCCCGGGGACACTTTGC\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIII' \
 	'"passed_filter_reads": 3' \
 	'"low_quality_reads": 1'
@@ -242,7 +244,7 @@ expect tools/amrfinderplus/wasi/examples/amrfinder_v4.2.7.sh \
 	$'>prot2 geneB example protein\nMKKLLFAIPLVVPFYSHSAGNNFELDKKINE' \
 	"GFF file is consistent with the proteins"
 
-expect tools/bowtie2/wasi/examples/v2.4.2.sh \
+expect tools/bowtie2/wasi/examples/v2.5.5.sh \
 	$'read1\t0\tchr1\t31\t42\t50M' \
 	$'read2_reverse\t16\tchr1\t201\t42\t50M' \
 	$'read3_mismatch\t0\tchr1\t401\t40\t50M' \

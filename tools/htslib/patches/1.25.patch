@@ -1,0 +1,62 @@
+diff --git a/Makefile b/Makefile
+index 40490e1e..d99af4b1 100644
+--- a/Makefile
++++ b/Makefile
+@@ -568,16 +568,16 @@ htscodecs/htscodecs/rANS_static32x16pr_avx512.o htscodecs/htscodecs/rANS_static3
+ htscodecs/htscodecs/rANS_static32x16pr_sse4.o htscodecs/htscodecs/rANS_static32x16pr_sse4.pico: TARGET_CFLAGS = $(HTS_CFLAGS_SSE4)
+ 
+ annot-tsv: annot-tsv.o libhts.a
+-	$(CC) $(LDFLAGS) -o $@ annot-tsv.o libhts.a $(LIBS) -lpthread
++	$(CC) $(LDFLAGS) -o ../build/$@.js annot-tsv.o libhts.a $(LIBS) -lpthread
+ 
+ bgzip: bgzip.o libhts.a
+-	$(CC) $(LDFLAGS) -o $@ bgzip.o libhts.a $(LIBS) -lpthread
++	$(CC) $(LDFLAGS) -o ../build/$@.js bgzip.o libhts.a $(LIBS) -lpthread
+ 
+ htsfile: htsfile.o libhts.a
+-	$(CC) $(LDFLAGS) -o $@ htsfile.o libhts.a $(LIBS) -lpthread
++	$(CC) $(LDFLAGS) -o ../build/$@.js htsfile.o libhts.a $(LIBS) -lpthread
+ 
+ tabix: tabix.o libhts.a
+-	$(CC) $(LDFLAGS) -o $@ tabix.o libhts.a $(LIBS) -lpthread
++	$(CC) $(LDFLAGS) -o ../build/$@.js tabix.o libhts.a $(LIBS) -lpthread
+ 
+ ref_cache/ref-cache: $(REF_CACHE_OBJS)
+ 	$(CC) $(LDFLAGS) $(REF_CACHE_EXTRA_LD_FLAGS) -o $@ $(REF_CACHE_OBJS) -lcurl
+diff --git a/bgzip.c b/bgzip.c
+index e20428b8..0eb76de7 100644
+--- a/bgzip.c
++++ b/bgzip.c
+@@ -219,6 +219,7 @@ static int bgzip_main_usage(FILE *fp, int status)
+ 
+ int main(int argc, char **argv)
+ {
++    optind = 1;
+     int c, compress, compress_level = -1, pstdout, is_forced, test, index = 0, rebgzip = 0, reindex = 0, keep, binary;
+     BGZF *fp;
+     char *buffer;
+diff --git a/htsfile.c b/htsfile.c
+index 436abe08..ce369a26 100644
+--- a/htsfile.c
++++ b/htsfile.c
+@@ -226,6 +226,8 @@ static void usage(FILE *fp, int status)
+ 
+ int main(int argc, char **argv)
+ {
++    optind = 1;
++    mode = identify; show_headers = 1; verbose = 0; status = EXIT_SUCCESS;
+     static const struct option options[] = {
+         { "copy", no_argument, NULL, 'C' },
+         { "header-only", no_argument, NULL, 'h' },
+diff --git a/tabix.c b/tabix.c
+index 3e58602f..888223b5 100644
+--- a/tabix.c
++++ b/tabix.c
+@@ -641,6 +641,7 @@ static int usage(FILE *fp, int status)
+ 
+ int main(int argc, char *argv[])
+ {
++    optind = 1;
+     int c, detect = 1, min_shift = 0, is_force = 0, list_chroms = 0, do_csi = 0;
+     tbx_conf_t conf = tbx_conf_gff;
+     char *reheader = NULL;

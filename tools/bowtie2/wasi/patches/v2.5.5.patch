@@ -1,0 +1,150 @@
+diff --git a/bt2_search.cpp b/bt2_search.cpp
+index 0210848..6ac6741 100644
+--- a/bt2_search.cpp
++++ b/bt2_search.cpp
+@@ -4699,7 +4699,7 @@ static int read_dir(const char* dirname, int* num_pids) {
+ 			continue;
+ 		}
+ 		int pid = atoi(ent->d_name);
+-		if(kill(pid, 0) != 0) {
++		if(false) {
+ 			if(errno == ESRCH) {
+ 				del_pid(dirname, pid);
+ 				continue;
+@@ -4800,10 +4800,6 @@ static void multiseedSearch(
+ 	if(!refs->loaded()) throw 1;
+ 	multiseed_refs = refs.get();
+ #ifndef _WIN32
+-	sigset_t set;
+-	sigemptyset(&set);
+-	sigaddset(&set, SIGPIPE);
+-	pthread_sigmask(SIG_BLOCK, &set, NULL);
+ #endif
+ 	EList<int> tids;
+ 	EList<std::thread*> threads(nthreads);
+@@ -4873,12 +4869,10 @@ static void multiseedSearch(
+ 			tps[i].done = &all_threads_done;
+ 
+ 			if(bowtie2p5) {
+-				threads.push_back(new std::thread(multiseedSearchWorker_2p5, (void*)&tps[i]));
++				multiseedSearchWorker_2p5((void*)&tps[i]);
+ 			} else {
+-				threads.push_back(new std::thread(multiseedSearchWorker, (void*)&tps[i]));
++				multiseedSearchWorker((void*)&tps[i]);
+ 			}
+-			threads[i]->detach();
+-			SLEEP(10);
+ 		}
+ 
+ #ifndef _WIN32
+@@ -4891,9 +4885,6 @@ static void multiseedSearch(
+ 		while(all_threads_done < nthreads) {
+ 			SLEEP(10);
+ 		}
+-		for (int i = 0; i < nthreads; ++i) {
+-			delete threads[i];
+-		}
+ 
+ #ifndef _WIN32
+ 		if(thread_stealing) {
+@@ -5239,6 +5230,7 @@ int bowtie(int argc, const char **argv) {
+ 		}
+ 		if(startVerbose) { cerr << "Entered main(): "; logTime(cerr, true); }
+ 		parseOptions(argc, argv);
++		nthreads = 1;
+ 		argv0 = argv[0];
+ 		if(showVersion) {
+ 			cout << argv0 << " version " << BOWTIE2_VERSION << endl;
+diff --git a/filebuf.h b/filebuf.h
+index 3858aec..79c0f0a 100644
+--- a/filebuf.h
++++ b/filebuf.h
+@@ -632,7 +632,7 @@ public:
+ 	 */
+ 	OutFileBuf(const std::string& out, bool binary = false) :
+ 		name_(out.c_str()), out_(NULL), cur_(0), closed_(false),
+-		asyncData_(out_), asynct_(writeAsync, &asyncData_),
++		asyncData_(out_),
+ 		buf1_(new char[BUF_SZ]), buf2_(new char[BUF_SZ]), cap1_(BUF_SZ), cap2_(BUF_SZ),
+ 		buf_(buf1_), cap_(cap1_)
+ 	{
+@@ -650,7 +650,7 @@ public:
+ 	 */
+ 	OutFileBuf(const char *out, bool binary = false) :
+ 		name_(out), out_(NULL), cur_(0), closed_(false),
+-		asyncData_(out_), asynct_(writeAsync, &asyncData_),
++		asyncData_(out_),
+ 		buf1_(new char[BUF_SZ]), buf2_(new char[BUF_SZ]), cap1_(BUF_SZ), cap2_(BUF_SZ),
+ 		buf_(buf1_), cap_(cap1_)
+ 	{
+@@ -667,7 +667,7 @@ public:
+ 	 */
+ 	OutFileBuf() :
+ 		name_("cout"), out_(stdout), cur_(0), closed_(false),
+-		asyncData_(out_), asynct_(writeAsync, &asyncData_),
++		asyncData_(out_),
+ 		buf1_(new char[BUF_SZ]), buf2_(new char[BUF_SZ]), cap1_(BUF_SZ), cap2_(BUF_SZ),
+ 		buf_(buf1_), cap_(cap1_) {}
+ 	
+@@ -676,8 +676,6 @@ public:
+ 	 */
+ 	~OutFileBuf() {
+ 		close();
+-		asyncData_.notifyAbort();
+-		asynct_.join();
+ 		delete[] buf2_;
+ 		delete[] buf1_;
+ 	}
+@@ -783,17 +781,9 @@ public:
+ 	}
+ 
+ 	void flush() {
+-		// there still could have been an outstanding async write
+-		asyncData_.waitIdle();
+-		// start the async write
+-		asyncData_.setBuf(buf_, cur_);
+-		// switch to the other buffer
+-		if(buf_==buf1_) {
+-			buf_ = buf2_;
+-			cap_ = cap2_;
+-		} else {
+-			buf_ = buf1_;
+-			cap_ = cap1_;
++		if(fwrite(buf_, 1, cur_, out_) != cur_) {
++			perror("fwrite");
++			throw 1;
+ 		}
+ 		cur_ = 0;
+ 	}
+diff --git a/pat.h b/pat.h
+index 15d0d5a..2ab30de 100644
+--- a/pat.h
++++ b/pat.h
+@@ -1297,17 +1297,19 @@ public:
+ 		const PatternParams& pp, size_t n, bool useCV) :
+ 		psfact_(composer,pp),
+ 		psq_ready_(useCV),
+-		psq_idle_(useCV,psfact_,n),
+-		asynct_(readAsync, this) {}
++		psq_idle_(useCV,psfact_,n) {}
+ 
+-	~PatternSourceReadAheadFactory() {
+-		returnUnready(NULL); // this will signal asynct_ it is time to quit
+-		asynct_.join();
+-	}
++	~PatternSourceReadAheadFactory() {}
+ 
+-	// wait for data, if none in the queue
+ 	ReadElement nextReadPair() {
+-		return psq_ready_.pop();
++		ReadElement re;
++		re.ps = psq_idle_.pop();
++		if (re.ps->nextReadPairReady()) {
++			re.readResult = make_pair(true, false);
++		} else {
++			re.readResult = re.ps->nextReadPair();
++		}
++		return re;
+ 	}
+ 
+ 	void returnUnready(PatternSourcePerThread* ps) {

@@ -1,0 +1,38 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["kalign/4.0.0"]);
+
+// Create sample data (source: https://github.com/TimoLassmann/kalign/blob/main/tests/data/BB11001.tfa)
+await CLI.mount({
+	name: "input.fa",
+	data: `>1aab_
+GKGDPKKPRGKMSSYAFFVQTSREEHKKKHPDASVNFSEFSKKCSERWKT
+MSAKEKGKFEDMAKADKARYEREMKTYIPPKGE
+>1j46_A
+MQDRVKRPMNAFIVWSRDQRRKMALENPRMRNSEISKQLGYQWKMLTEAE
+KWPFFQEAQKLQAMHREKYPNYKYRPRRKAKMLPK
+>1k99_A
+MKKLKKHPDFPKKPLTPYFRFFMEKRAKYAKLHPEMSNLDLTKILSKKYK
+ELPEKKKMKYIQDFQREKQEFERNLARFREDHPDLIQNAKK
+>2lef_A
+MHIKKPLNAFMLYMKEMRANVVAESTLKESAAINQILGRRWHALSREEQA
+KYYELARKERQLHMQLYPGWSARDNYGKKKKRKREK`
+});
+
+// Run kalign and fetch FASTA file output
+await CLI.exec("kalign input.fa -f fasta -o result.fasta");
+const result = await CLI.cat("result.fasta");
+
+// Kalign 4 has two modes: "fast" (the default) and "accurate", which combines 5 alignments
+await CLI.exec("kalign input.fa --mode accurate -f fasta -o result2.fasta");
+const result2 = await CLI.cat("result2.fasta");
+
+document.getElementById("output").innerHTML = result;
+document.getElementById("output2").innerHTML = result2;
+</script>
+
+<h4>Output of <code>kalign</code>:</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>kalign --mode accurate</code>:</h4>
+<pre id="output2">Loading...</pre>

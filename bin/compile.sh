@@ -38,6 +38,8 @@ patch_file=../$VARIANT/patches/${BRANCH}.patch
 if [[ -f "$patch_file" ]]; then
 	log "Applying patch file <$patch_file>..."
 	git apply -v $patch_file
+	# Hide the patch from `git describe --dirty`, so versions don't end in "-dirty"; bin/fetch.sh undoes it
+	git update-index --assume-unchanged $(git ls-files -m)
 else
 	log "No patch file found at <$patch_file>"
 fi

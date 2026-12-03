@@ -1,0 +1,20 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["bcftools/1.25"]);
+
+// Filter VCF by QUAL column value, and output chromosome, position, reference, and alternate allele
+const output = await CLI.exec("bcftools query -i QUAL>=60 -f %CHROM:%POS\t%REF\t%ALT\n /bcftools/annotate.vcf");
+
+// Rename the samples with "--samples-list", an option introduced in v1.22, then list them
+await CLI.exec("bcftools reheader --samples-list sample1,sample2 -o renamed.vcf /bcftools/annotate.vcf");
+const output2 = await CLI.exec("bcftools query -l renamed.vcf");
+
+document.getElementById("output").innerHTML = output;
+document.getElementById("output2").innerHTML = output2;
+</script>
+
+<h4>Output of <code>bcftools query</code>:</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>bcftools reheader</code>, then <code>bcftools query -l</code>:</h4>
+<pre id="output2">Loading...</pre>

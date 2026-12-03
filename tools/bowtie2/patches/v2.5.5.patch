@@ -1,0 +1,215 @@
+diff --git a/Makefile b/Makefile
+index 5353461..f9e420f 100644
+--- a/Makefile
++++ b/Makefile
+@@ -78,6 +78,19 @@ endif
+ ENABLE_V256 := 0
+ 
+ BITS := 32
++# biowasm: don't pick up flags from the machine that runs the build
++ifeq (em++,$(notdir $(CXX)))
++  ARCH := wasm32
++  BITS := 64
++  BOWTIE_MM :=
++  # Named at build time since the glue code hardcodes the .data filename
++  PROGRAM ?= bowtie2-align-s
++ifeq ($(SIMD),1)
++  SSE_FLAG := -msse2 -msimd128
++else
++  SSE_FLAG := -DUSE_SIMDE -Ithird_party
++endif
++endif
+ ARCH ?= $(shell uname -m)
+ ifneq (,$(findstring $(ARCH), x86_64 amd64))
+   BITS := 64
+@@ -236,7 +249,7 @@ else ifeq (0,$(shell $(CXX) -E -fsanitize=undefined btypes.h > /dev/null 2>&1; e
+ endif
+ 
+ DEBUG_FLAGS    := -O0 -g3
+-RELEASE_FLAGS  := -O3 -funroll-loops -g3
++RELEASE_FLAGS  := -O3 -funroll-loops
+ NOASSERT_FLAGS := -DNDEBUG
+ FILE_FLAGS     := -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE
+ DEBUG_DEFS     = -DCOMPILER_OPTIONS="\"$(DEBUG_FLAGS) $(CXXFLAGS)\""
+@@ -398,11 +411,11 @@ bowtie2-build-l-debug: bt2_build.cpp $(SHARED_CPPS) $(HEADERS)
+ 
+ bowtie2-align-s-sanitized bowtie2-align-s: bt2_search.cpp $(SEARCH_CPPS) $(SHARED_CPPS) $(HEADERS) $(SEARCH_FRAGMENTS)
+ 	$(CXX) $(RELEASE_FLAGS) $(RELEASE_DEFS) $(CXXFLAGS) \
+-		$(DEFS) -DBOWTIE2 $(NOASSERT_FLAGS) \
++		$(DEFS) -DBOWTIE2 $(NOASSERT_FLAGS) -w \
+ 		$(CPPFLAGS) $(SSE_FLAG) \
+-		-o $@ $< \
++		-o ../build/$(PROGRAM).js $< \
+ 		$(SHARED_CPPS) $(SEARCH_CPPS_MAIN) \
+-		$(LDFLAGS) $(LDLIBS)
++		$(LDFLAGS) $(LDLIBS) $(WASM_FLAGS)
+ 
+ bowtie2-align-l-sanitized bowtie2-align-l: bt2_search.cpp $(SEARCH_CPPS) $(SHARED_CPPS) $(HEADERS) $(SEARCH_FRAGMENTS)
+ 	$(CXX) $(RELEASE_FLAGS) $(RELEASE_DEFS) $(CXXFLAGS) \
+diff --git a/bt2_search.cpp b/bt2_search.cpp
+index 0210848..e8a064a 100644
+--- a/bt2_search.cpp
++++ b/bt2_search.cpp
+@@ -374,6 +374,7 @@ static void resetOptions() {
+ 	samNoUnal           = false;	// omit SAM records for unaligned reads
+ 	samNoHead	    = false;	// don't print any header lines in SAM output
+ 	samNoSQ		    = false;	// don't print @SQ header lines
++	sam_opt_flags.clear();
+ 	sam_print_as        = true;
+ 	sam_print_xs        = true;
+ 	sam_print_xss       = false;	// Xs:i and Ys:i
+@@ -4873,12 +4874,10 @@ static void multiseedSearch(
+ 			tps[i].done = &all_threads_done;
+ 
+ 			if(bowtie2p5) {
+-				threads.push_back(new std::thread(multiseedSearchWorker_2p5, (void*)&tps[i]));
++				multiseedSearchWorker_2p5((void*)&tps[i]);
+ 			} else {
+-				threads.push_back(new std::thread(multiseedSearchWorker, (void*)&tps[i]));
++				multiseedSearchWorker((void*)&tps[i]);
+ 			}
+-			threads[i]->detach();
+-			SLEEP(10);
+ 		}
+ 
+ #ifndef _WIN32
+@@ -4891,9 +4890,6 @@ static void multiseedSearch(
+ 		while(all_threads_done < nthreads) {
+ 			SLEEP(10);
+ 		}
+-		for (int i = 0; i < nthreads; ++i) {
+-			delete threads[i];
+-		}
+ 
+ #ifndef _WIN32
+ 		if(thread_stealing) {
+@@ -5233,12 +5229,14 @@ int bowtie(int argc, const char **argv) {
+ 		// Reset all global state, including getopt state
+ 		opterr = optind = 1;
+ 		resetOptions();
++		argstr = "";
+ 		for(int i = 0; i < argc; i++) {
+ 			argstr += argv[i];
+ 			if(i < argc-1) argstr += " ";
+ 		}
+ 		if(startVerbose) { cerr << "Entered main(): "; logTime(cerr, true); }
+ 		parseOptions(argc, argv);
++		nthreads = 1;
+ 		argv0 = argv[0];
+ 		if(showVersion) {
+ 			cout << argv0 << " version " << BOWTIE2_VERSION << endl;
+diff --git a/filebuf.h b/filebuf.h
+index 3858aec..79c0f0a 100644
+--- a/filebuf.h
++++ b/filebuf.h
+@@ -632,7 +632,7 @@ public:
+ 	 */
+ 	OutFileBuf(const std::string& out, bool binary = false) :
+ 		name_(out.c_str()), out_(NULL), cur_(0), closed_(false),
+-		asyncData_(out_), asynct_(writeAsync, &asyncData_),
++		asyncData_(out_),
+ 		buf1_(new char[BUF_SZ]), buf2_(new char[BUF_SZ]), cap1_(BUF_SZ), cap2_(BUF_SZ),
+ 		buf_(buf1_), cap_(cap1_)
+ 	{
+@@ -650,7 +650,7 @@ public:
+ 	 */
+ 	OutFileBuf(const char *out, bool binary = false) :
+ 		name_(out), out_(NULL), cur_(0), closed_(false),
+-		asyncData_(out_), asynct_(writeAsync, &asyncData_),
++		asyncData_(out_),
+ 		buf1_(new char[BUF_SZ]), buf2_(new char[BUF_SZ]), cap1_(BUF_SZ), cap2_(BUF_SZ),
+ 		buf_(buf1_), cap_(cap1_)
+ 	{
+@@ -667,7 +667,7 @@ public:
+ 	 */
+ 	OutFileBuf() :
+ 		name_("cout"), out_(stdout), cur_(0), closed_(false),
+-		asyncData_(out_), asynct_(writeAsync, &asyncData_),
++		asyncData_(out_),
+ 		buf1_(new char[BUF_SZ]), buf2_(new char[BUF_SZ]), cap1_(BUF_SZ), cap2_(BUF_SZ),
+ 		buf_(buf1_), cap_(cap1_) {}
+ 	
+@@ -676,8 +676,6 @@ public:
+ 	 */
+ 	~OutFileBuf() {
+ 		close();
+-		asyncData_.notifyAbort();
+-		asynct_.join();
+ 		delete[] buf2_;
+ 		delete[] buf1_;
+ 	}
+@@ -783,17 +781,9 @@ public:
+ 	}
+ 
+ 	void flush() {
+-		// there still could have been an outstanding async write
+-		asyncData_.waitIdle();
+-		// start the async write
+-		asyncData_.setBuf(buf_, cur_);
+-		// switch to the other buffer
+-		if(buf_==buf1_) {
+-			buf_ = buf2_;
+-			cap_ = cap2_;
+-		} else {
+-			buf_ = buf1_;
+-			cap_ = cap1_;
++		if(fwrite(buf_, 1, cur_, out_) != cur_) {
++			perror("fwrite");
++			throw 1;
+ 		}
+ 		cur_ = 0;
+ 	}
+diff --git a/pat.h b/pat.h
+index 15d0d5a..2ab30de 100644
+--- a/pat.h
++++ b/pat.h
+@@ -1297,17 +1297,19 @@ public:
+ 		const PatternParams& pp, size_t n, bool useCV) :
+ 		psfact_(composer,pp),
+ 		psq_ready_(useCV),
+-		psq_idle_(useCV,psfact_,n),
+-		asynct_(readAsync, this) {}
++		psq_idle_(useCV,psfact_,n) {}
+ 
+-	~PatternSourceReadAheadFactory() {
+-		returnUnready(NULL); // this will signal asynct_ it is time to quit
+-		asynct_.join();
+-	}
++	~PatternSourceReadAheadFactory() {}
+ 
+-	// wait for data, if none in the queue
+ 	ReadElement nextReadPair() {
+-		return psq_ready_.pop();
++		ReadElement re;
++		re.ps = psq_idle_.pop();
++		if (re.ps->nextReadPairReady()) {
++			re.readResult = make_pair(true, false);
++		} else {
++			re.readResult = re.ps->nextReadPair();
++		}
++		return re;
+ 	}
+ 
+ 	void returnUnready(PatternSourcePerThread* ps) {
+diff --git a/sse_wrap.h b/sse_wrap.h
+index cf6e737..45a2f5c 100644
+--- a/sse_wrap.h
++++ b/sse_wrap.h
+@@ -112,7 +112,7 @@ typedef __m256i SSERegI;
+ 
+ #else /* no SSE_AVX2 */
+ 
+-#if defined(__aarch64__) || defined(__s390x__) || defined(__powerpc__)
++#if defined(__aarch64__) || defined(__s390x__) || defined(__powerpc__) || defined(USE_SIMDE)
+ #include "simde/x86/sse2.h"
+ #else
+ #include <emmintrin.h>
+@@ -122,7 +122,7 @@ typedef __m256i SSERegI;
+ #define BYTES_LOG2_PER_REG 4
+ #define SSE_MASK_ALL 0xffff
+ 
+-#if defined(__aarch64__) || defined(__s390x__) || defined(__powerpc__)
++#if defined(__aarch64__) || defined(__s390x__) || defined(__powerpc__) || defined(USE_SIMDE)
+ typedef simde__m128i SSERegI;
+ #define sse_adds_epi16(x, y) simde_mm_adds_epi16(x, y)
+ #define sse_adds_epu8(x, y) simde_mm_adds_epu8(x, y)

@@ -1,9 +1,6 @@
 #!/bin/bash
 
-sudo apt-get install -y libtool
-./autogen.sh
-./configure $WASI_CONFIGURE_FLAGS --without-openmp CFLAGS="-O3 $WASI_SIMD_CFLAGS $WASI_CFLAGS" LDFLAGS="$WASI_LDFLAGS" \
-	ac_cv_func_malloc_0_nonnull=yes ac_cv_func_realloc_0_nonnull=yes
-make
+cmake -B build-wasi $WASI_CMAKE_FLAGS -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DCMAKE_C_FLAGS="$WASI_CFLAGS" -DCMAKE_EXE_LINKER_FLAGS="$WASI_LDFLAGS" .
+make -C build-wasi -j4 kalign-bin
 
-cp src/kalign ../wasi/build/kalign.wasm
+cp build-wasi/src/kalign ../wasi/build/kalign.wasm

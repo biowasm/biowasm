@@ -1,0 +1,25 @@
+diff --git a/filter.c b/filter.c
+index dd5892da..f6441d6d 100644
+--- a/filter.c
++++ b/filter.c
+@@ -32,7 +32,6 @@ THE SOFTWARE.  */
+ #include <stdint.h>
+ #include <inttypes.h>
+ #ifndef _WIN32
+-#include <pwd.h>
+ #endif
+ #include <regex.h>
+ #include <htslib/khash_str2int.h>
+@@ -418,11 +417,8 @@ char *expand_path(char *path)
+             char *end = path;
+             while ( *end && *end!='/' ) end++;
+             kputsn(path+1, end-path-1, &str);
+-            struct passwd *pwentry = getpwnam(str.s);
+             str.l = 0;
+-
+-            if ( !pwentry ) kputsn(path, end-path, &str);
+-            else kputs(pwentry->pw_dir, &str);
++            kputsn(path, end-path, &str); // no user database on WASI: leave ~user as it is
+             kputs(end, &str);
+         }
+ #endif

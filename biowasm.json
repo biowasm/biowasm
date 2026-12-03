@@ -91,6 +91,11 @@
 					"version": "1.21",
 					"branch": "1.21",
 					"dependencies": [{ "name": "htslib", "version": "1.21" }]
+				},
+				{
+					"version": "1.25",
+					"branch": "1.25",
+					"dependencies": [{ "name": "htslib", "version": "1.25" }]
 				}
 			]
 		},
@@ -150,6 +155,10 @@
 				{
 					"version": "2.4.2",
 					"branch": "v2.4.2"
+				},
+				{
+					"version": "2.5.5",
+					"branch": "v2.5.5"
 				}
 			]
 		},
@@ -218,6 +227,10 @@
 				{
 					"version": "0.20.1",
 					"branch": "v0.20.1"
+				},
+				{
+					"version": "1.4.0",
+					"branch": "v1.4.0"
 				}
 			]
 		},
@@ -339,6 +352,10 @@
 				{
 					"version": "1.21",
 					"branch": "1.21"
+				},
+				{
+					"version": "1.25",
+					"branch": "1.25"
 				}
 			]
 		},
@@ -411,6 +428,10 @@
 				{
 					"version": "3.3.1",
 					"branch": "v3.3.1"
+				},
+				{
+					"version": "4.0.0",
+					"branch": "v4.0.0"
 				}
 			]
 		},
@@ -512,6 +533,7 @@
 		{
 			"name": "minimap2",
 			"url": "https://github.com/lh3/minimap2.git",
+			"sources": [{ "path": "simde", "url": "https://github.com/simd-everywhere/simde.git", "branch": "v0.8.2" }],
 			"programs": ["minimap2", "minimap2-simd"],
 			"description": "Pairwise sequence alignment",
 			"categories": ["alignment"],
@@ -520,6 +542,10 @@
 				{
 					"version": "2.22",
 					"branch": "v2.22"
+				},
+				{
+					"version": "2.31",
+					"branch": "v2.31"
 				}
 			]
 		},
@@ -618,6 +644,11 @@
 					"version": "1.21",
 					"branch": "1.21",
 					"dependencies": [{ "name": "htslib", "version": "1.21" }]
+				},
+				{
+					"version": "1.25",
+					"branch": "1.25",
+					"dependencies": [{ "name": "htslib", "version": "1.25" }]
 				}
 			]
 		},

@@ -1,0 +1,13 @@
+diff --git a/hfile.c b/hfile.c
+index 2aa104c1..105a64ce 100644
+--- a/hfile.c
++++ b/hfile.c
+@@ -618,6 +618,8 @@ static int fd_flush(hFILE *fpv)
+         // Ignore invalid-for-fsync(2) errors due to being, e.g., a pipe,
+         // and operation-not-supported errors (Mac OS X)
+         if (ret < 0 && (errno == EINVAL || errno == ENOTSUP)) ret = 0;
++        // wasmtime reports EBADF when asked to sync stdout
++        if (ret < 0 && errno == EBADF) ret = 0;
+     } while (ret < 0 && errno == EINTR);
+     return ret;
+ }

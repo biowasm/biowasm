@@ -8,8 +8,7 @@ const NB_PACKAGES = CONFIG.tools.filter(t => t.listed !== false).length;
 
 // Languages that tools are compiled from, shown under the title with the colors GitHub uses for them
 const LANGUAGES = [
-	{ name: "C", color: "#555555" },
-	{ name: "C++", color: "#f34b7d" },
+	{ name: "C/C++", color: "#f34b7d" },
 	{ name: "Rust", color: "#dea584" },
 	{ name: "Go", color: "#00add8" }
 ];

@@ -22,6 +22,9 @@ if [[ "$(git -C "$DIR" rev-parse --show-toplevel)" != "$(cd "$DIR" && pwd)" ]]; 
 	exit 1
 fi
 
+# Unhide the files bin/compile.sh hid from git, or the checkout below refuses to overwrite them
+git -C "$DIR" -c core.preloadIndex=false update-index -q --really-refresh
+
 # Move to the requested ref and drop anything the last build left behind
 git -C "$DIR" fetch --tags --force origin
 git -C "$DIR" checkout --force "$REF"

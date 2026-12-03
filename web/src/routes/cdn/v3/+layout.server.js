@@ -1,10 +1,10 @@
-import { getStats } from "$lib/server/stats";
+import { getStatsSummary } from "$lib/server/stats";
 
-// Download count for the version page's badge
+// Downloads across all of a tool's versions, for the badge next to its name. Not per version:
+// a new version's own count starts near zero, which looks like something is broken
 export async function load({ params, platform }) {
-	if(!params.tool || !params.version)
+	if(!params.tool)
 		return { nbDownloads: null };
 
-	const stats = await getStats(platform);
-	return { nbDownloads: stats[params.tool]?.[params.version]?.total || 0 };
+	return { nbDownloads: (await getStatsSummary(platform))[params.tool]?.total || 0 };
 }

@@ -1,8 +1,8 @@
 diff --git a/Makefile b/Makefile
-index 4118616..4dff700 100644
+index 6d48e6f..d7e9802 100644
 --- a/Makefile
 +++ b/Makefile
-@@ -60,7 +60,7 @@ sdust:sdust.c kalloc.o kalloc.h kdq.h kvec.h kseq.h ketopt.h sdust.h
+@@ -64,7 +64,7 @@ sdust:sdust.c kalloc.o kalloc.h kdq.h kvec.h kseq.h ketopt.h sdust.h
  
  ifeq ($(arm_neon),)   # if arm_neon is defined, compile this target with the default setting (i.e. no -msse2)
  ksw2_ll_sse.o:ksw2_ll_sse.c ksw2.h kalloc.h
@@ -84,19 +84,19 @@ index ffdf940..51384d0 100644
  
  	pthread_mutex_destroy(&aux.mutex);
 diff --git a/main.c b/main.c
-index 3c62576..06fb56e 100644
+index 3db0ade..108e812 100644
 --- a/main.c
 +++ b/main.c
-@@ -121,7 +121,7 @@ int main(int argc, char *argv[])
+@@ -135,7 +135,7 @@ int main(int argc, char *argv[])
  	ketopt_t o = KETOPT_INIT;
  	mm_mapopt_t opt;
  	mm_idxopt_t ipt;
 -	int i, c, n_threads = 3, n_parts, old_best_n = -1;
 +	int i, c, n_threads = 1, n_parts, old_best_n = -1;
- 	char *fnw = 0, *rg = 0, *junc_bed = 0, *s, *alt_list = 0;
+ 	float spsc_scale = 0.7f;
+ 	char *fnw = 0, *rg = 0, *fn_bed_junc = 0, *fn_bed_jump = 0, *fn_bed_pass1 = 0, *fn_spsc = 0, *s, *alt_list = 0;
  	FILE *fp_help = stderr;
- 	mm_idx_reader_t *idx_rdr;
-@@ -294,6 +294,12 @@ int main(int argc, char *argv[])
+@@ -349,6 +349,12 @@ int main(int argc, char *argv[])
  			if (*s == ',') opt.e2 = strtol(s + 1, &s, 10);
  		}
  	}
@@ -106,6 +106,6 @@ index 3c62576..06fb56e 100644
 +		return 1;
 +	}
 +
- 	if ((opt.flag & MM_F_SPLICE) && (opt.flag & MM_F_FRAG_MODE)) {
- 		fprintf(stderr, "[ERROR]\033[1;31m --splice and --frag should not be specified at the same time.\033[0m\n");
- 		return 1;
+ 	if (!fnw && !(opt.flag&MM_F_CIGAR))
+ 		ipt.flag |= MM_I_NO_SEQ;
+ 	if (mm_check_opt(&ipt, &opt) < 0)

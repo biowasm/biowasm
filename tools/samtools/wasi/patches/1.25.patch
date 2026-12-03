@@ -1,17 +1,27 @@
+diff --git a/bam_index.c b/bam_index.c
+index 826415ff..4d546292 100644
 --- a/bam_index.c
 +++ b/bam_index.c
-@@ -96,7 +96,7 @@
-         case 'm': csi = 1; min_shift = atoi(optarg); break;
+@@ -103,13 +103,7 @@ int bam_index(int argc, char *argv[])
+             break;
          case 'M': multiple = 1; break;
          case 'o': fn_idx = optarg; break;
--        case '@': n_threads = atoi(optarg); break;
+-        case '@':
+-            if (!parse_int_value(optarg, &n_threads)) {
+-                print_error("index", "invalid thread count");
+-                index_usage(stderr);
+-                return 1;
+-            }
+-            break;
 +        case '@': break; // threads are not supported, so ignore thread parameters
          default:
              index_usage(stderr);
              return 1;
+diff --git a/bam_sort.c b/bam_sort.c
+index 79244760..29e932cb 100644
 --- a/bam_sort.c
 +++ b/bam_sort.c
-@@ -3119,10 +3119,9 @@
+@@ -3209,10 +3209,9 @@ static int sort_blocks(size_t k, bam1_tag *buf, const sam_hdr_t *h,
          in_mem[i].from = pos;
          in_mem[i].to = pos + w[i].buf_len;
          pos += w[i].buf_len; rest -= w[i].buf_len;
@@ -23,27 +33,20 @@
          if (w[i].error != 0) {
              errno = w[i].error;
              print_error_errno("sort", "failed to sort block %d", i);
+diff --git a/sam_opts.c b/sam_opts.c
+index 1871ef85..7e55d734 100644
 --- a/sam_opts.c
 +++ b/sam_opts.c
-@@ -88,7 +88,7 @@
+@@ -125,11 +125,7 @@ int parse_sam_global_opt(int c, const char *optarg, const struct option *lopt,
              free(ref);
              break;
          } else if (strcmp(lopt->name, "threads") == 0) {
--            ga->nthreads = atoi(optarg);
+-            if (!parse_int_value(optarg, &ga->nthreads))
+-            {
+-                fprintf(stderr, "Invalid threads value.\n");
+-                return -1;
+-            }
 +            ga->nthreads = 0; // threads are not supported, so ignore thread parameters
              break;
          } else if (strcmp(lopt->name, "write-index") == 0) {
              ga->write_index = 1;
-diff --git a/version.sh b/version.sh
-index 618a098..1ffa1bc 100755
---- a/version.sh
-+++ b/version.sh
-@@ -30,7 +30,7 @@ VERSION=1.21
- if [ -e .git ]
- then
-     # If we ever get to 10.x this will need to be more liberal
--    VERSION=`git describe --match '[0-9].[0-9]*' --dirty --always`
-+    VERSION=`git describe --match '[0-9].[0-9]*' --always`
- fi
- 
- echo $VERSION

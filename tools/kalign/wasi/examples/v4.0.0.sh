@@ -14,5 +14,8 @@ MHIKKPLNAFMLYMKEMRANVVAESTLKESAAINQILGRRWHALSREEQA
 KYYELARKERQLHMQLYPGWSARDNYGKKKKRKREK
 EOF
 
-kalign -f fasta -o result.fasta < input.fa
+kalign -i - -f fasta -o result.fasta < input.fa
 cat result.fasta
+# Kalign 4 has two modes: "fast" (the default) and "accurate", which combines 5 alignments
+kalign input.fa --mode accurate -f fasta -o result2.fasta
+cat result2.fasta

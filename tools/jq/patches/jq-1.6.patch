@@ -1,16 +1,3 @@
-diff --git a/scripts/version b/scripts/version
-index 0e8094c..7704151 100755
---- a/scripts/version
-+++ b/scripts/version
-@@ -2,7 +2,7 @@
- set -e
- cd `dirname "$0"`
- if git rev-parse --verify -q jq-1.0 > /dev/null 2>&1; then
--    git describe --tags --match 'jq-*' --dirty | sed 's/^jq-//'
-+    git describe --tags --match 'jq-*' | sed 's/^jq-//'
- else
-     b=`git rev-parse --abbrev-ref HEAD`
-     c=`git describe --always --dirty`
 diff --git a/src/main.c b/src/main.c
 index b154689..49c276d 100644
 --- a/src/main.c

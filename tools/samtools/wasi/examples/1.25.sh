@@ -20,3 +20,5 @@ samtools sort -o toy.bam toy.sam
 samtools index toy.bam
 samtools view toy.bam ref2:1-20
 samtools flagstat toy.bam
+# Checksum the reads with "samtools checksum", introduced in v1.22
+samtools checksum toy.bam

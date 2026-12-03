@@ -19,16 +19,3 @@ index 3e95a0b..39d533f 100644
  
  bgzip.o: bgzip.c config.h $(htslib_bgzf_h) $(htslib_hts_h) $(htslib_hfile_h)
  htsfile.o: htsfile.c config.h $(htslib_hfile_h) $(htslib_hts_h) $(htslib_sam_h) $(htslib_vcf_h)
-diff --git a/version.sh b/version.sh
-index 65d1cca..92a4047 100755
---- a/version.sh
-+++ b/version.sh
-@@ -31,7 +31,7 @@ srcdir=${0%/version.sh}
- if [ -e $srcdir/.git ]
- then
-     # If we ever get to 10.x this will need to be more liberal
--    v=`cd $srcdir && git describe --always --match '[0-9].[0-9]*' --dirty`
-+    v=`cd $srcdir && git describe --always --match '[0-9].[0-9]*'`
-     case $v in
-         [0-9]*.[0-9]*) VERSION="$v" ;;
-         [0-9a-f][0-9a-f]*) VERSION="$VERSION-1-g$v" ;;

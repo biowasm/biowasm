@@ -1,0 +1,24 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["bowtie2/bowtie2-align-s/2.5.5"], {
+  printInterleaved: false
+});
+
+// Map reads to the lambda genome
+const ref = "/bowtie2/example/index/lambda_virus";
+const reads = "/bowtie2/example/reads/reads_1.fq";
+const output = await CLI.exec(`bowtie2-align-s -x ${ref} -U ${reads}`);
+
+// Choose which optional SAM fields to output with "--sam-opt-config", introduced in v2.5.4
+const output2 = await CLI.exec(`bowtie2-align-s -x ${ref} -U ${reads} --sam-opt-config -XS,-XN,-XM,-XO,-XG,-YT,-MD`);
+
+// We can fetch .stdout and .stderr separately if we set printInterleaved to false above
+document.getElementById("output").textContent = output.stdout;
+document.getElementById("output2").textContent = output2.stdout;
+</script>
+
+<h4>Output of <code>bowtie2-align-s</code> on sample data:</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>bowtie2-align-s --sam-opt-config</code>:</h4>
+<pre id="output2">Loading...</pre>

@@ -68,6 +68,37 @@ async function cron(env) {
 
 	// Save in KV store
 	await env.CDN.put("STATS", JSON.stringify(stats));
+	// The website reads this instead: STATS holds every day since the start, so parsing it on
+	// each page view gets slower with every tool and every year
+	await env.CDN.put("STATS_SUMMARY", JSON.stringify(summarizeStats(stats)));
 
 	console.log("Done cron on env =", env.ENVIRONMENT);
+}
+
+// Per tool: all-time downloads, and downloads in each of the last 52 complete weeks, oldest first.
+// The current week is left out since its partial count would look like a drop
+function summarizeStats(stats) {
+	const NB_WEEKS = 52;
+	const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+	// Map each day of those weeks to its week, so the loop below is a lookup rather than date parsing
+	const today = new Date();
+	const monday = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()) - ((today.getUTCDay() + 6) % 7) * MS_PER_DAY;
+	const dayToWeek = {};
+	for(let day = 0; day < NB_WEEKS * 7; day++)
+		dayToWeek[new Date(monday - (NB_WEEKS * 7 - day) * MS_PER_DAY).toISOString().slice(0, 10)] = Math.floor(day / 7);
+
+	const summary = {};
+	for(const tool in stats) {
+		summary[tool] = { total: 0, weekly: new Array(NB_WEEKS).fill(0) };
+		for(const version in stats[tool]) {
+			summary[tool].total += stats[tool][version].total || 0;
+			for(const date in stats[tool][version]) {
+				const week = dayToWeek[date];
+				if(week !== undefined)
+					summary[tool].weekly[week] += stats[tool][version][date];
+			}
+		}
+	}
+	return summary;
 }

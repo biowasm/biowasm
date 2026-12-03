@@ -1,0 +1,161 @@
+diff --git a/src/common.h b/src/common.h
+index 8ca6637..b84c2e8 100644
+--- a/src/common.h
++++ b/src/common.h
+@@ -5,7 +5,7 @@
+ 
+ #define _DEBUG false
+ 
+-#ifndef _WIN32
++#if 0
+ 	typedef long int64;
+ 	typedef unsigned long uint64;
+ #else
+@@ -42,7 +42,7 @@ static const int PACK_IN_MEM_LIMIT = 32;
+ // otherwise, with more workers than PACK_IN_MEM_LIMIT, readers stop before any
+ // worker has a consumable pack and all threads wait forever (#721).
+ inline long packInMemLimit(int threads) {
+-    return threads * 2L > PACK_IN_MEM_LIMIT ? threads * 2L : PACK_IN_MEM_LIMIT;
++    return 1L << 20;
+ }
+ 
+ // different filtering results, bigger number means worse
+diff --git a/src/duplicate.cpp b/src/duplicate.cpp
+index ba2d37c..a20c5ad 100644
+--- a/src/duplicate.cpp
++++ b/src/duplicate.cpp
+@@ -9,6 +9,12 @@ const int PRIME_ARRAY_LEN = 1<<9;
+ Duplicate::Duplicate(Options* opt) {
+     mOptions = opt;
+ 
++    // biowasm: higher levels need 2GB or more, which a 32-bit WebAssembly module can't allocate
++    if(mOptions->duplicate.accuracyLevel > 1) {
++        cerr << "WARNING: --dup_calc_accuracy is capped at 1 in WebAssembly" << endl;
++        mOptions->duplicate.accuracyLevel = 1;
++    }
++
+     // 1G mem required
+     mBufLenInBytes = 1L <<29;
+     mBufNum = 2;
+diff --git a/src/fastqreader.cpp b/src/fastqreader.cpp
+index 00867fe..289742f 100644
+--- a/src/fastqreader.cpp
++++ b/src/fastqreader.cpp
+@@ -174,7 +174,7 @@ void FastqReader::init(){
+ 		}
+ 
+ 		// Check for BGZF format — use parallel decompression if detected
+-		if (isBgzf(mFile)) {
++		if (false && isBgzf(mFile)) {
+ 			fseek(mFile, 0, SEEK_SET);
+ 			mBgzfReader = new BgzfMtReader(mFile, mBgzfThreadBudget);
+ 			mZipped = true;
+diff --git a/src/main.cpp b/src/main.cpp
+index 0724850..ebaeb7b 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -349,7 +349,7 @@ int main(int argc, char* argv[]){
+     opt.overlapDiffPercentLimit = cmd.get<int>("overlap_diff_percent_limit");
+ 
+     // threading
+-    opt.thread = cmd.get<int>("thread");
++    opt.thread = 1;
+ 
+     // reporting
+     opt.jsonFile = cmd.get<string>("json");
+diff --git a/src/peprocessor.cpp b/src/peprocessor.cpp
+index e5a3a21..f9fea2e 100644
+--- a/src/peprocessor.cpp
++++ b/src/peprocessor.cpp
+@@ -152,15 +152,16 @@ bool PairEndProcessor::process(){
+     }
+ 
+     if(mOptions->interleavedInput)
+-        readerInterveleaved= new std::thread(std::bind(&PairEndProcessor::interleavedReaderTask, this));
++        interleavedReaderTask();
+     else {
+-        readerLeft = new std::thread(std::bind(&PairEndProcessor::readerTask, this, true));
+-        readerRight = new std::thread(std::bind(&PairEndProcessor::readerTask, this, false));
++        readerTask(true);
++        readerTask(false);
+     }
+ 
+     std::thread** threads = new thread*[mOptions->thread];
+     for(int t=0; t<mOptions->thread; t++){
+-        threads[t] = new std::thread(std::bind(&PairEndProcessor::processorTask, this, configs[t]));
++        threads[t] = NULL;
++        processorTask(configs[t]);
+     }
+ 
+     std::thread* leftWriterThread = NULL;
+@@ -171,29 +172,20 @@ bool PairEndProcessor::process(){
+     std::thread* failedWriterThread = NULL;
+     std::thread* overlappedWriterThread = NULL;
+     if(mLeftWriter)
+-        leftWriterThread = new std::thread(std::bind(&PairEndProcessor::writerTask, this, mLeftWriter));
++        writerTask(mLeftWriter);
+     if(mRightWriter)
+-        rightWriterThread = new std::thread(std::bind(&PairEndProcessor::writerTask, this, mRightWriter));
++        writerTask(mRightWriter);
+     if(mUnpairedLeftWriter)
+-        unpairedLeftWriterThread = new std::thread(std::bind(&PairEndProcessor::writerTask, this, mUnpairedLeftWriter));
++        writerTask(mUnpairedLeftWriter);
+     if(mUnpairedRightWriter)
+-        unpairedRightWriterThread = new std::thread(std::bind(&PairEndProcessor::writerTask, this, mUnpairedRightWriter));
++        writerTask(mUnpairedRightWriter);
+     if(mMergedWriter)
+-        mergedWriterThread = new std::thread(std::bind(&PairEndProcessor::writerTask, this, mMergedWriter));
++        writerTask(mMergedWriter);
+     if(mFailedWriter)
+-        failedWriterThread = new std::thread(std::bind(&PairEndProcessor::writerTask, this, mFailedWriter));
++        writerTask(mFailedWriter);
+     if(mOverlappedWriter)
+-        overlappedWriterThread = new std::thread(std::bind(&PairEndProcessor::writerTask, this, mOverlappedWriter));
++        writerTask(mOverlappedWriter);
+ 
+-    if(readerInterveleaved) {
+-        readerInterveleaved->join();
+-    } else {
+-        readerLeft->join();
+-        readerRight->join();
+-    }
+-    for(int t=0; t<mOptions->thread; t++){
+-        threads[t]->join();
+-    }
+ 
+     if(!mOptions->split.enabled) {
+         if(leftWriterThread)
+diff --git a/src/seprocessor.cpp b/src/seprocessor.cpp
+index 2a0f342..169bb40 100644
+--- a/src/seprocessor.cpp
++++ b/src/seprocessor.cpp
+@@ -88,24 +88,21 @@ bool SingleEndProcessor::process(){
+         initConfig(configs[t]);
+     }
+ 
+-    std::thread readerThread(std::bind(&SingleEndProcessor::readerTask, this));
++    readerTask();
+ 
+     std::thread** threads = new thread*[mOptions->thread];
+     for(int t=0; t<mOptions->thread; t++){
+-        threads[t] = new std::thread(std::bind(&SingleEndProcessor::processorTask, this, configs[t]));
++        threads[t] = NULL;
++        processorTask(configs[t]);
+     }
+ 
+     std::thread* leftWriterThread = NULL;
+     std::thread* failedWriterThread = NULL;
+     if(mLeftWriter)
+-        leftWriterThread = new std::thread(std::bind(&SingleEndProcessor::writerTask, this, mLeftWriter));
++        writerTask(mLeftWriter);
+     if(mFailedWriter)
+-        failedWriterThread = new std::thread(std::bind(&SingleEndProcessor::writerTask, this, mFailedWriter));
++        writerTask(mFailedWriter);
+ 
+-    readerThread.join();
+-    for(int t=0; t<mOptions->thread; t++){
+-        threads[t]->join();
+-    }
+ 
+     if(!mOptions->split.enabled) {
+         if(leftWriterThread)

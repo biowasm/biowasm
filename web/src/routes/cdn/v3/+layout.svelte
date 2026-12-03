@@ -66,7 +66,16 @@ function getRepo(tool, version) {
 
 				{#if hasSimd}
 					<span class="text-small align-middle">
-						<Badge pill color="success opacity-75" class="ms-1 fw-normal" title="Ships a SIMD-accelerated build, used automatically where supported">simd</Badge>
+						<Badge pill color="success opacity-75" class="ms-1 fw-normal" title="Works with or without SIMD: the faster SIMD build loads automatically if your browser supports it">simd</Badge>
+					</span>
+				{/if}
+
+				<!-- Total across versions -->
+				{#if data.nbDownloads !== null}
+					<span class="text-small align-middle">
+						<Badge pill color="secondary" class="ms-1">
+							{data.nbDownloads.toLocaleString()} downloads
+						</Badge>
 					</span>
 				{/if}
 			</BreadcrumbItem>
@@ -83,15 +92,6 @@ function getRepo(tool, version) {
 					</select>
 				{:else}
 					{version}
-				{/if}
-
-				<!-- Show stats -->
-				{#if data.nbDownloads !== null}
-					<span class="text-small align-middle">
-						<Badge pill color="secondary" class="ms-1">
-							{data.nbDownloads.toLocaleString()} downloads
-						</Badge>
-					</span>
 				{/if}
 			</BreadcrumbItem>
 		{/if}

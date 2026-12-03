@@ -6,9 +6,10 @@ import CodeBlock from "$components/CodeBlock.svelte";
 
 const TOOL = "minimap2/2.22";
 const REFERENCE = "/minimap2/MT-human.fa";
-// Smaller minimizers than the sr preset's -k21 -w11, which can't seed 60bp reads that carry an edit
-const READ_LENGTH = 60;
-const FLAGS = "-ax sr -k11 -w5";
+// Reads are short enough to fit on one line. Smaller minimizers than the sr preset's -k21 -w11,
+// which can't seed 40bp reads that carry an edit
+const READ_LENGTH = 40;
+const FLAGS = "-ax sr -k9 -w2";
 const BASES = "ACGT";
 // Same check Aioli makes (via wasm-feature-detect) to decide whether to load minimap2-simd
 const SIMD_TEST = new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]);
@@ -16,15 +17,13 @@ const SIMD_TEST = new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,
 // Slices of MT-human.fa with one kind of edit each, checked against a native minimap2
 const READS = `
 >exact
-AGCCTGTTCTGTAATCGATAAACCCCGATCAACCTCACCACCTCTTGCTCAGCCTATATA
->snp
-TAAAAATAAAATGACAGTTTGAACATACAAGACCCACCCCATTCCTCCCCACACTCATCG
+GTAATCGATAAACCCCGATCAACCTCACCACCTCTTGCTC
 >insertion
-GGACATCCCGATGGTGCAGCCGCTATTAAAGATGGTTCGTTTGTTCAACGATTAAAGTCC
+ATGGTGCAGCCGCTATTAAAGATGGTTCGTTTGTTCAACG
 >deletion
-CGCCTAACCGCTAACATTACTGCAGGCCACCTCATGCACCTAATTGGAAGCGCCACCCTA
+CTAACATTACTGCAGGCCACCTCATGCACCTAATTGGAAG
 >reverse
-ACATAAATAGTATGGCTTTGAAGAAGGCGTGGGTACAGATGTGCAGGAATGCTAGGTGTG
+TATGGCTTTGAAGAAGGCGTGGGTACAGATGTGCAGGAAT
 `.trim();
 
 const CODE = `
@@ -41,6 +40,8 @@ let status = "loading";  // loading, ready, running, error
 let error = "";
 let sam = "";
 let samLines = [];  // [{ key, fields: [{ text, changed }] }]
+$: samHeaders = samLines.filter(line => line.fields[0].text.startsWith("@"));
+$: samRows = samLines.filter(line => !line.fields[0].text.startsWith("@"));
 let nbAligned = 0;
 let elapsed = null;
 let showCode = false;
@@ -49,7 +50,11 @@ let CLI;
 let simd = false;
 let slow = false;  // only show a busy state for slow runs, else it flickers
 let genome = "";
+let highlight;  // styled copy of the reads, shown behind the textarea
 let nbRuns = 0;
+let split = 30;  // width of the reads pane, in % of the card
+let panes;
+let dragging = false;
 
 onMount(async () => {
 	simd = WebAssembly.validate(SIMD_TEST);
@@ -59,6 +64,7 @@ onMount(async () => {
 		const fasta = await CLI.fs.readFile(REFERENCE, { encoding: "utf8" });
 		genome = fasta.split("\n").filter(line => !line.startsWith(">")).join("").toUpperCase();
 		status = "ready";
+		run();
 	} catch (e) {
 		status = "error";
 		error = e.message || String(e);
@@ -101,10 +107,6 @@ function shuffle() {
 	};
 	const complement = { A: "T", C: "G", G: "C", T: "A" };
 
-	const snp = slice(READ_LENGTH).split("");
-	const i = randInt(READ_LENGTH * 0.2, READ_LENGTH * 0.8);
-	snp[i] = BASES.replace(snp[i], "")[randInt(0, 2)];
-
 	const insertionLength = randInt(1, 4);
 	const insertion = slice(READ_LENGTH - insertionLength);
 	const j = randInt(READ_LENGTH * 0.3, READ_LENGTH * 0.6);
@@ -115,7 +117,6 @@ function shuffle() {
 
 	reads = Object.entries({
 		exact: slice(READ_LENGTH),
-		snp: snp.join(""),
 		insertion: insertion.slice(0, j) + randBases(insertionLength) + insertion.slice(j),
 		deletion: deletion.slice(0, k) + deletion.slice(k + deletionLength),
 		reverse: slice(READ_LENGTH).split("").reverse().map(b => complement[b] || "N").join("")
@@ -155,6 +156,30 @@ function loadScript(src) {
 	});
 }
 
+function setSplit(percent) {
+	split = Math.min(85, Math.max(15, percent));
+}
+
+function startDrag(evt) {
+	evt.preventDefault();
+	evt.target.setPointerCapture(evt.pointerId);
+	dragging = true;
+}
+
+function drag(evt) {
+	if(!dragging)
+		return;
+	const box = panes.getBoundingClientRect();
+	setSplit((evt.clientX - box.left) / box.width * 100);
+}
+
+function nudge(evt) {
+	if(evt.key === "ArrowLeft")
+		setSplit(split - 2);
+	else if(evt.key === "ArrowRight")
+		setSplit(split + 2);
+}
+
 function handleKeydown(evt) {
 	if((evt.metaKey || evt.ctrlKey) && evt.key === "Enter" && status !== "loading" && status !== "running") {
 		evt.preventDefault();
@@ -170,7 +195,7 @@ function handleKeydown(evt) {
 			<Icon name="lightning-charge-fill" class="text-warning" />
 			<span class="d-none d-sm-inline">Live demo:</span><span class="d-sm-none">Demo:</span> <code>minimap2</code> <span class="d-none d-sm-inline">in your browser</span>
 			{#if simd}
-				<span class="badge text-bg-success fw-normal ms-1" title="Your browser supports WebAssembly SIMD, so this runs the vectorized build of minimap2">SIMD</span>
+				<span class="badge text-bg-success fw-normal ms-1" title="Your browser supports WebAssembly SIMD, so this runs the vectorized build of minimap2">SIMD enabled</span>
 			{/if}
 		</span>
 		<div class="d-flex gap-1 flex-shrink-0">
@@ -183,24 +208,62 @@ function handleKeydown(evt) {
 		</div>
 	</div>
 
-	<div class="card-body p-0">
-		<div class="d-flex flex-column flex-sm-row">
-			<div class="pane d-flex flex-column">
-				<label class="small text-muted px-3 pt-2 mb-1" for="demo-reads">Reads (edit them!)</label>
-				<textarea
-					id="demo-reads"
-					class="reads form-control border-0 rounded-0 px-3 flex-grow-1"
-					spellcheck="false"
-					bind:value={reads}
-					on:keydown={handleKeydown}
-				></textarea>
+	<div class="card-body p-0 d-flex flex-column">
+		<div class="d-flex flex-column flex-sm-row flex-grow-1" bind:this={panes}>
+			<div class="pane input d-flex flex-column" style="--split: {split}%">
+				<label class="small text-muted px-3 py-1" for="demo-reads">Reads (edit them!)</label>
+				<!-- A textarea can't style part of its text, so its text is transparent and a styled copy sits behind it -->
+				<div class="editor position-relative flex-grow-1">
+					<pre class="reads highlight" aria-hidden="true" bind:this={highlight}>{#each reads.split("\n") as line}{#if line.startsWith(">")}<span class="name">{line}</span>{:else}{line}{/if}{"\n"}{/each}</pre>
+					<textarea
+						id="demo-reads"
+						class="reads"
+						spellcheck="false"
+						bind:value={reads}
+						on:keydown={handleKeydown}
+						on:scroll={evt => highlight.scrollTo(evt.target.scrollLeft, evt.target.scrollTop)}
+					></textarea>
+				</div>
 			</div>
-			<div class="pane output d-flex flex-column">
-				<span class="small text-muted px-3 pt-2 mb-1">SAM output (vs. human mtDNA)</span>
+			<!-- svelte-ignore a11y-no-noninteractive-tabindex a11y-no-noninteractive-element-interactions -->
+			<div
+				class="divider d-none d-sm-block"
+				class:dragging
+				role="separator"
+				aria-orientation="vertical"
+				aria-label="Resize panes"
+				aria-valuenow={Math.round(split)}
+				tabindex="0"
+				on:pointerdown={startDrag}
+				on:pointermove={drag}
+				on:pointerup={() => (dragging = false)}
+				on:pointercancel={() => (dragging = false)}
+				on:keydown={nudge}
+			></div>
+			<div class="pane d-flex flex-column bg-body-tertiary">
+				<span class="small text-muted px-3 py-1">SAM output (vs. human mtDNA)</span>
 				{#if sam}
-					<pre class="sam flex-grow-1 m-0 px-3 pb-2">{#each samLines as line (line.key)}{#each line.fields as field, j}{j ? "\t" : ""}<span class:changed={field.changed}>{field.text}</span>{/each}{"\n"}{/each}</pre>
+					<!-- Out of the flow, so more output scrolls instead of making the box taller -->
+					<div class="position-relative flex-grow-1">
+					<div class="sam position-absolute top-0 start-0 h-100 ps-3 pt-1 pb-2">
+						{#each samHeaders as line (line.key)}
+							<div class="text-body-secondary">{line.fields.map(field => field.text).join(" ")}</div>
+						{/each}
+						<!-- A table only to line the columns up: the 11 mandatory fields, then the optional tags together -->
+						<table>
+							<tbody>
+								{#each samRows as line (line.key)}
+									<tr>
+										{#each line.fields.slice(0, 11) as field}<td><span class:changed={field.changed}>{field.text}</span></td>{/each}
+										<td>{#each line.fields.slice(11) as field}<span class="me-2" class:changed={field.changed}>{field.text}</span>{/each}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+					</div>
 				{:else}
-					<div class="flex-grow-1 small text-muted fst-italic px-3">Click Align to run minimap2</div>
+					<div class="flex-grow-1 small text-muted fst-italic px-3 pt-1">Loading minimap2…</div>
 				{/if}
 			</div>
 		</div>
@@ -216,8 +279,8 @@ function handleKeydown(evt) {
 				Aligned in {Math.round(elapsed)} ms. Your data never left your browser.
 			{/if}
 		</span>
-		<button class="btn btn-link btn-sm p-0 ms-2 text-nowrap" on:click={() => (showCode = !showCode)}>
-			<Icon name="code-slash" /> {showCode ? "Hide" : "Show"} code
+		<button class="btn btn-link btn-sm p-0 ms-2 text-nowrap text-decoration-none" on:click={() => (showCode = !showCode)}>
+			<Icon name="code-slash" /> <span class="text-decoration-underline">{showCode ? "Hide" : "Show"} code</span>
 		</button>
 	</div>
 	{#if showCode}
@@ -231,13 +294,50 @@ function handleKeydown(evt) {
 </div>
 
 <style>
+.editor {
+	min-height: 0;
+}
+
+/* The textarea and the copy behind it need identical text layout to line up */
 .reads {
+	position: absolute;
+	inset: 0;
+	/* Stops short of the pane's right edge, so scrolled text doesn't touch it */
+	width: calc(100% - 1rem);
+	height: 100%;
+	margin: 0;
+	/* No top padding: the looser lines and nudged names already leave a gap under the label */
+	padding: 0 0 0.375rem 1rem;
+	border: 0;
 	font-family: var(--bs-font-monospace);
 	font-size: 12px;
-	resize: none;
+	line-height: 1.5;
 	/* Wrap rather than scroll on narrow screens */
 	white-space: pre-wrap;
 	word-break: break-all;
+	scrollbar-gutter: stable;
+}
+
+.highlight {
+	overflow: hidden;
+	color: var(--bs-body-color);
+}
+
+/* A textarea's lines are all the same height, so the gap under each sequence comes from looser
+   lines with the names nudged down towards their own sequence */
+.name {
+	position: relative;
+	top: 0.1em;
+	font-weight: bold;
+	color: var(--bs-primary);
+}
+
+textarea.reads {
+	resize: none;
+	outline: 0;
+	background: transparent;
+	color: transparent;
+	caret-color: var(--bs-body-color);
 }
 
 /* iOS Safari zooms the page when focusing an input with text under 16px */
@@ -253,18 +353,41 @@ function handleKeydown(evt) {
 	height: 160px;
 }
 
-.output {
-	border-top: var(--bs-border-width) solid var(--bs-border-color);
-}
-
+/* Side by side from here up: just tall enough for the label and the four reads */
 @media (min-width: 576px) {
-	.output {
-		border-top: 0;
-		border-left: var(--bs-border-width) solid var(--bs-border-color);
+	.pane {
+		height: auto;
+		min-height: 200px;
 	}
 }
 
-/* Long SAM lines scroll sideways instead of wrapping, so columns stay readable */
+/* Side by side, the reads pane is narrow and reads scroll sideways, so SAM gets the room */
+@media (min-width: 576px) {
+	.input {
+		flex: 0 0 var(--split);
+	}
+	.reads {
+		white-space: pre;
+	}
+}
+
+/* Wider than it looks so it's easy to grab, and it overlaps the panes instead of taking room */
+.divider {
+	position: relative;
+	z-index: 1;
+	flex: 0 0 9px;
+	margin: 0 -4.5px;
+	cursor: col-resize;
+	touch-action: none;
+	background: linear-gradient(var(--bs-primary), var(--bs-primary)) center / 0 100% no-repeat;
+}
+
+.divider:hover, .divider:focus-visible, .divider.dragging {
+	background-size: 2px 100%;
+	outline: 0;
+}
+
+/* Long SAM rows scroll sideways instead of wrapping, so columns stay readable */
 /* Fades out, and the keyed #each restarts it on every run */
 .changed {
 	border-radius: 2px;
@@ -277,13 +400,15 @@ function handleKeydown(evt) {
 }
 
 .sam {
+	font-family: var(--bs-font-monospace);
 	font-size: 12px;
+	width: calc(100% - 1rem);
 	overflow: auto;
-	white-space: pre;
+	white-space: nowrap;
 }
 
-.reads:focus {
-	box-shadow: none;
+.sam td {
+	padding: 0 1rem 0 0;
 }
 
 .copy {

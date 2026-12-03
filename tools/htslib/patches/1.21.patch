@@ -23,16 +23,3 @@ index ef9b5a9a..00607b9a 100644
  
  annot-tsv.o: annot-tsv.c config.h $(htslib_hts_h) $(htslib_hts_defs_h) $(htslib_khash_str2int_h) $(htslib_kstring_h) $(htslib_kseq_h) $(htslib_bgzf_h) $(htslib_regidx_h) $(textutils_internal_h)
  bgzip.o: bgzip.c config.h $(htslib_bgzf_h) $(htslib_hts_h) $(htslib_hfile_h)
-diff --git a/version.sh b/version.sh
-index f35234c2..6393e406 100755
---- a/version.sh
-+++ b/version.sh
-@@ -31,7 +31,7 @@ srcdir=${0%/version.sh}
- if [ -e $srcdir/.git ]
- then
-     # If we ever get to 10.x this will need to be more liberal
--    v=`cd $srcdir && git describe --always --match '[0-9].[0-9]*' --dirty`
-+    v=`cd $srcdir && git describe --always --match '[0-9].[0-9]*'`
-     case $v in
-         [0-9]*.[0-9]*) VERSION="$v" ;;
-         [0-9a-f][0-9a-f]*) VERSION="$VERSION-1-g$v" ;;

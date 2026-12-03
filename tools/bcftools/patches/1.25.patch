@@ -1,0 +1,26 @@
+diff --git a/Makefile b/Makefile
+index b5895d9f..683ae290 100644
+--- a/Makefile
++++ b/Makefile
+@@ -229,7 +229,7 @@ test check: test-no-plugins
+ endif  # PLUGINS_ENABLED
+ 
+ bcftools: $(OBJS) $(HTSLIB)
+-	$(CC) $(DYNAMIC_FLAGS) $(ALL_LDFLAGS) -o $@ $(OBJS) $(HTSLIB_LIB) -lm $(ALL_LIBS) $(GSL_LIBS) $(PERL_LIBS) -lpthread
++	$(CC) $(DYNAMIC_FLAGS) $(ALL_LDFLAGS) -o ../build/$@.js $(OBJS) $(HTSLIB_LIB) -lm $(ALL_LIBS) $(GSL_LIBS) $(PERL_LIBS) -lpthread
+ 
+ plugins: $(PLUGINS)
+ 
+diff --git a/main.c b/main.c
+index 265be252..8bf5f25f 100644
+--- a/main.c
++++ b/main.c
+@@ -262,6 +262,8 @@ int _CRT_glob = 0;
+ 
+ int main(int argc, char *argv[])
+ {
++    optind = 1; opterr = 1; optopt = 0;
++
+     if (argc < 2) { usage(stderr); return 1; }
+ 
+     if (strcmp(argv[1], "version") == 0 || strcmp(argv[1], "--version") == 0 || strcmp(argv[1], "-v") == 0) {

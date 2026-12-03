@@ -1,0 +1,20 @@
+diff --git a/src/run_kalign.c b/src/run_kalign.c
+index d0dd170..b8a6cf9 100644
+--- a/src/run_kalign.c
++++ b/src/run_kalign.c
+@@ -193,6 +193,7 @@ static int mode_is_known(const char* mode)
+ 
+ int main(int argc, char *argv[])
+ {
++        optind = 1;
+         int version = 0;
+         int c;
+         int showw = 0;
+@@ -421,6 +422,7 @@ int main(int argc, char *argv[])
+                 }
+         }
+ 
++        param->nthreads = 1;
+         param->num_infiles = 0;
+ 
+         if(in){

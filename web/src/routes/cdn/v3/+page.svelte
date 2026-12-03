@@ -199,7 +199,7 @@ function sortBy(col) {
 						<span class="text-muted fw-normal" title="{programs.length} programs in this package">({programs.length})</span>
 					{/if}
 					{#if hasSimd(t)}
-						<Badge pill color="success opacity-75" class="ms-1 fw-normal" title="Ships a SIMD-accelerated build, used automatically where supported">simd</Badge>
+						<Badge pill color="success opacity-75" class="ms-1 fw-normal" title="Works with or without SIMD: the faster SIMD build loads automatically if your browser supports it">simd</Badge>
 					{/if}
 				</td>
 				<td>{t.description}</td>

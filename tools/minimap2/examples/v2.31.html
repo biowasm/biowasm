@@ -1,0 +1,22 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["minimap2/2.31"], {
+	printInterleaved: false
+});
+
+const output = await CLI.exec("minimap2 -a /minimap2/MT-human.fa /minimap2/MT-orang.fa");
+
+// Output PAF with the "ds" tag, introduced in v2.28. It is like "cs" but also marks which
+// inserted/deleted bases are ambiguously placed
+const output2 = await CLI.exec("minimap2 -c --ds /minimap2/MT-human.fa /minimap2/MT-orang.fa");
+
+// Extract the alignments from stdout (stderr contains timing information)
+document.getElementById("output").innerHTML = output.stdout;
+document.getElementById("output2").innerHTML = output2.stdout;
+</script>
+
+<h4>Output of <code>minimap2 -a</code>:</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>minimap2 -c --ds</code>:</h4>
+<pre id="output2">Loading...</pre>

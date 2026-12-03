@@ -1,0 +1,29 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["fastp/1.4.0"]);
+
+// Get a QC report on a FASTQ file
+await CLI.exec("fastp -i /shared/fastp/testdata/R1.fq");
+const output = await CLI.cat("fastp.json");
+
+// Test it with a .gz FASTQ file
+await CLI.exec("fastp -i /shared/fastp/testdata/NA12878.fastq.gz --json fastp2.json");
+const output2 = await CLI.cat("fastp2.json");
+
+// Drop duplicated reads with "--dedup", introduced in v0.22, and show how many reads are left
+await CLI.exec("fastp -i /shared/fastp/testdata/R1.fq --dedup -o dedup.fq --json fastp3.json");
+const output3 = await CLI.cat("fastp3.json");
+
+document.getElementById("output").innerHTML = output;
+document.getElementById("output2").innerHTML = output2;
+document.getElementById("output3").innerHTML = output3;
+</script>
+
+<h4>Output of <code>fastp</code> (.fq):</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>fastp</code> (.fq.gz):</h4>
+<pre id="output2">Loading...</pre>
+
+<h4>Output of <code>fastp --dedup</code>:</h4>
+<pre id="output3">Loading...</pre>
