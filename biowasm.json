@@ -499,8 +499,8 @@
 			"files": ["js", "wasm", "data"],
 			"versions": [
 				{
-					"version": "0.7-r424",
-					"branch": "f0e117436c28addc359b67123d2353f0d4a1f9e8"
+					"version": "0.7",
+					"branch": "v0.7"
 				}
 			]
 		},
