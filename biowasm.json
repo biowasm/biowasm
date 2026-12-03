@@ -568,6 +568,7 @@
 			"url": "https://github.com/sstadick/perbase",
 			"programs": ["perbase"],
 			"description": "Fast Rust tool for per-base depth and nucleotide pileup analysis of BAM/CRAM files",
+			"language": "rust",
 			"categories": ["alignment", "quality-control"],
 			"versions": [
 				{
@@ -581,6 +582,7 @@
 			"url": "https://github.com/jwanglab/rammap",
 			"programs": ["rammap"],
 			"description": "Pure-Rust SIMD sequence aligner and read mapper that mirrors minimap2's interface and output",
+			"language": "rust",
 			"categories": ["alignment"],
 			"versions": [
 				{
@@ -645,6 +647,7 @@
 			"url": "https://github.com/shenwei356/seqkit.git",
 			"programs": ["seqkit"],
 			"description": "Toolkit for FASTA/Q file manipulation",
+			"language": "go",
 			"categories": ["formats", "utilities"],
 			"versions": [
 				{
@@ -723,6 +726,7 @@
 			"url": "https://github.com/brentp/vcfanno.git",
 			"programs": ["vcfanno"],
 			"description": "Annotate a VCF with other VCF/BED/tabixed files",
+			"language": "go",
 			"categories": ["variants", "annotation"],
 			"files": ["js", "wasm", "data"],
 			"versions": [

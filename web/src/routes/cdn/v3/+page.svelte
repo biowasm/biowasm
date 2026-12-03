@@ -1,9 +1,12 @@
 <script context="module">
 import { goto } from "$app/navigation";
 import { page } from "$app/stores";
-import { Badge, Input, Table } from "@sveltestrap/sveltestrap";
+import { Badge, Dropdown, DropdownMenu, DropdownToggle, Input, Table } from "@sveltestrap/sveltestrap";
 import { getToolURL, getFileSize, formatSize } from "$lib/utils";
 import Sparkline from "$components/Sparkline.svelte";
+
+// Labels for the "language" field in biowasm.json
+const LANGUAGES = { c: "C/C++", rust: "Rust", go: "Go" };
 </script>
 
 <script>
@@ -13,22 +16,40 @@ export let data = { tools: [], downloads: {}, weekly: {} };
 let sortColumn = "downloads";
 let sortDirection = "desc";
 
-// Search and category live in the URL so a filtered view can be linked to
+// Filters live in the URL so a filtered view can be linked to
 $: query = $page.url.searchParams.get("q") || "";
-$: category = $page.url.searchParams.get("category") || "";
+$: selected = {
+	category: $page.url.searchParams.getAll("category"),
+	language: $page.url.searchParams.getAll("language")
+};
+$: simd = $page.url.searchParams.has("simd");
 
 $: listed = data.tools.filter(d => d.listed !== false);
 $: categories = [...new Set(listed.flatMap(t => t.categories || []))].sort();
 
+// Dropdown filters: options are [value, label]. Several values in one filter match any of them
+$: filters = [
+	{ key: "category", label: "Category", options: categories.map(c => [c, c]), values: t => t.categories || [] },
+	{ key: "language", label: "Language", options: Object.entries(LANGUAGES), values: t => [getLanguage(t)] }
+];
+
+// Tools that pass every filter. `skip` leaves one dropdown out, to count what each of its options would match
+$: matching = skip => listed
+	.filter(t => matchesQuery(t, query))
+	.filter(t => !simd || hasSimd(t))
+	.filter(t => filters.every(f => f === skip || !selected[f.key].length || f.values(t).some(v => selected[f.key].includes(v))));
+
 // Sort tools. Download totals come from the server load, so the default sort by downloads
 // is already right on first render instead of reshuffling once stats arrive
-$: tools = listed.filter(t => matchesCategory(t, category)).filter(t => matchesQuery(t, query)).sort((a, b) => {
+$: tools = matching().sort((a, b) => {
 	let diff = 0;
 
 	if(sortColumn === "downloads") {
 		diff = getNbDownloads(a) - getNbDownloads(b);
 	} else if(sortColumn === "size") {
 		diff = (getSize(a) || 0) - (getSize(b) || 0);
+	} else if(sortColumn === "language") {
+		diff = getLanguage(a).localeCompare(getLanguage(b));
 	} else {
 		diff = a[sortColumn].localeCompare(b[sortColumn]);
 	}
@@ -41,6 +62,11 @@ $: tools = listed.filter(t => matchesCategory(t, category)).filter(t => matchesQ
 // Aioli picks that variant automatically when the browser supports it.
 function hasSimd(tool) {
 	return (tool.programs || []).some(p => p.endsWith("-simd"));
+}
+
+// Only Rust and Go tools set "language" in biowasm.json
+function getLanguage(tool) {
+	return tool.language || "c";
 }
 
 // Programs a package ships. "-simd" builds aren't listed: Aioli swaps one in for the program
@@ -71,16 +97,21 @@ function matchesQuery(tool, query) {
 		|| getPrograms(tool).some(p => p.toLowerCase().includes(q));
 }
 
-function matchesCategory(tool, category) {
-	return !category || (tool.categories || []).includes(category);
-}
-
 function setParam(key, value) {
 	const url = new URL($page.url);
 	if(value)
 		url.searchParams.set(key, value);
 	else
 		url.searchParams.delete(key);
+	goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+}
+
+function toggleParam(key, value) {
+	const url = new URL($page.url);
+	if(url.searchParams.has(key, value))
+		url.searchParams.delete(key, value);
+	else
+		url.searchParams.append(key, value);
 	goto(url, { replaceState: true, keepFocus: true, noScroll: true });
 }
 
@@ -105,15 +136,34 @@ function sortBy(col) {
 		on:input={evt => setParam("q", evt.target.value)}
 		class="w-auto flex-grow-1" />
 
-	<div class="d-flex flex-wrap gap-1">
-		{#each categories as c}
-			<button type="button" class="btn btn-sm {category === c ? 'btn-primary' : 'btn-outline-secondary'}"
-				on:click={() => setParam("category", category === c ? "" : c)}>{c}</button>
-		{/each}
-	</div>
+	{#each filters as f}
+		{@const nbSelected = selected[f.key].length}
+		{@const pool = matching(f)}
+		<Dropdown autoClose="outside">
+			<DropdownToggle caret outline={!nbSelected} color={nbSelected ? "primary" : "secondary"}>
+				{f.label}{nbSelected ? ` (${nbSelected})` : ""}
+			</DropdownToggle>
+			<DropdownMenu>
+				{#each f.options as [value, label]}
+					<label class="dropdown-item d-flex align-items-center gap-2">
+						<input type="checkbox" class="form-check-input m-0" checked={selected[f.key].includes(value)}
+							on:change={() => toggleParam(f.key, value)} />
+						{label}
+						<span class="text-muted">({pool.filter(t => f.values(t).includes(value)).length})</span>
+					</label>
+				{/each}
+			</DropdownMenu>
+		</Dropdown>
+	{/each}
+
+	<label class="form-check form-switch mb-0" title="Only packages that ship a SIMD-accelerated build">
+		<input type="checkbox" role="switch" class="form-check-input" checked={simd}
+			on:change={() => setParam("simd", simd ? "" : "1")} />
+		<span class="form-check-label">SIMD only</span>
+	</label>
 </div>
 
-{#if query || category}
+{#if query || selected.category.length || selected.language.length || simd}
 	<p class="text-muted small">
 		{tools.length} of {listed.length} packages
 		<button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline"
@@ -126,6 +176,7 @@ function sortBy(col) {
 		<tr>
 			<th width="20%" on:click={() => sortBy("name")}>Name</th>
 			<th>Description</th>
+			<th width="10%" class="d-none d-md-table-cell" on:click={() => sortBy("language")}>Language</th>
 			<th width="10%" class="d-none d-md-table-cell">Latest</th>
 			<th width="10%" class="d-none d-md-table-cell" on:click={() => sortBy("size")}>Size</th>
 			<th width="18%" on:click={() => sortBy("downloads")}>Downloads</th>
@@ -152,6 +203,7 @@ function sortBy(col) {
 					{/if}
 				</td>
 				<td>{t.description}</td>
+				<td class="text-nowrap d-none d-md-table-cell">{LANGUAGES[getLanguage(t)]}</td>
 				<td class="d-none d-md-table-cell">{t.versions.at(-1).version}</td>
 				<td class="text-muted text-nowrap d-none d-md-table-cell" title={programs.length > 1 ? "Download size of one program" : ""}>{formatSize(getSize(t))}</td>
 				<td>
