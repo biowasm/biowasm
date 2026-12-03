@@ -1,0 +1,236 @@
+diff --git a/Makefile b/Makefile
+index 0e20bd8..a18fab4 100644
+--- a/Makefile
++++ b/Makefile
+@@ -7,11 +7,21 @@ LOBJS=		kommon.o kalloc.o bwt.o l2bit.o options.o seed.o map-algo.o lchain.o ali
+ 			ksw2_extz2_sse.o ksw2_extd2_sse.o ksw2_ll_sse.o
+ AOBJS=		kthread.o libsais.o libsais64.o index.o bseq.o map-main.o fastmap.o
+ MALLOC_O=	mimalloc.o
+-PROG=		minibwa
++PROG?=		minibwa
+ LIBS=		-lpthread -lz -lm
+ ARCH=		$(shell uname -m)
+ omp=		$(shell printf '\043include <omp.h>\nint main(){return 0;}' | $(CC) -x c -fopenmp -o /dev/null - 2>/dev/null && echo "1" || echo "0")
+ 
++# Emscripten (emmake make wasm=1 PROG=../build/<program>.js WASM_FLAGS="<emcc settings>"):
++# no host-arch SSE flags, no pthreads/OpenMP, no mimalloc override; module settings ride in
++# WASM_FLAGS so the caller only varies the SIMD ones
++ifeq ($(wasm),1)
++	override LIBS=-lm
++	override ARCH=wasm32
++	override omp=0
++	override mimalloc=0
++endif
++
+ ifneq ($(asan),)
+ 	override CFLAGS+=-fsanitize=address
+ 	override LDFLAGS+=-fsanitize=address
+@@ -52,8 +62,8 @@ mimalloc.o:
+ libminibwa.a:$(LOBJS)
+ 		$(AR) -csru $@ $(LOBJS)
+ 
+-minibwa:libminibwa.a $(MALLOC_O) $(AOBJS) main.o
+-		$(CC) $(CFLAGS) $(LDFLAGS) $(MALLOC_O) $(AOBJS) main.o -o $@ -L. -lminibwa $(LIBS)
++$(PROG):libminibwa.a $(MALLOC_O) $(AOBJS) main.o
++		$(CC) $(CFLAGS) $(LDFLAGS) $(MALLOC_O) $(AOBJS) main.o -o $@ -L. -lminibwa $(LIBS) $(WASM_FLAGS)
+ 
+ clean:
+ 		rm -fr *.o a.out $(PROG) *~ *.a *.dSYM
+diff --git a/fastmap.c b/fastmap.c
+index 5651541..11ce5fb 100644
+--- a/fastmap.c
++++ b/fastmap.c
+@@ -35,7 +35,7 @@ static void batch_smem(const mb_idx_t *idx, int32_t n, batch_seq1_t *t, int32_t
+ static void write_intv(const mb_idx_t *idx, const mb_sai_t *p, int32_t max_size_out, uint64_t *sa, kstring_t *out)
+ {
+ 	int64_t len;
+-	kom_sprintf_lite(out, "EM\t%ld\t%ld\t%ld", p->info>>32, p->info&0xffffffffull, p->size);
++	kom_sprintf_lite(out, "EM\t%ld\t%ld\t%ld", (int64_t)(p->info>>32), (int64_t)(p->info&0xffffffffull), (int64_t)p->size);
+ 	len = (p->info&0xffffffffull) - (p->info>>32);
+ 	if (p->size <= max_size_out) {
+ 		int64_t j, n_sa = p->size;
+@@ -47,7 +47,7 @@ static void write_intv(const mb_idx_t *idx, const mb_sai_t *p, int32_t max_size_
+ 			int64_t cid, cst;
+ 			cid = l2b_intv2cid(idx->l2b, sa[j], sa[j] + len, &cst, &rev);
+ 			if (cid < 0) kom_sprintf_lite(out, "\t.");
+-			else kom_sprintf_lite(out, "\t%s:%c%ld", idx->l2b->ctg[cid].name, "+-"[rev], cst + 1);
++			else kom_sprintf_lite(out, "\t%s:%c%ld", idx->l2b->ctg[cid].name, "+-"[rev], (int64_t)(cst + 1));
+ 		}
+ 	} else kom_sprintf_lite(out, "\t*");
+ 	kom_sprintf_lite(out, "\n");
+@@ -136,7 +136,7 @@ int main_fastmap(int argc, char *argv[])
+ 			int64_t x = 0, n_a = 0;
+ 			mb_sai_t p;
+ 			out.l = 0;
+-			kom_sprintf_lite(&out, "SQ\t%s\t%ld\n", ks->name.s, ks->seq.l);
++			kom_sprintf_lite(&out, "SQ\t%s\t%ld\n", ks->name.s, (int64_t)ks->seq.l);
+ 			do {
+ 				x = mb_bwt_smem(bwt, ks->seq.l, (uint8_t*)ks->seq.s, x, min_len, min_occ, &p);
+ 				if (p.size > 0) {
+diff --git a/format.c b/format.c
+index 34085c2..66151e8 100644
+--- a/format.c
++++ b/format.c
+@@ -21,13 +21,13 @@ void mb_fmt_paf(kstring_t *s, const l2b_t *l2b, const mb_bseq1_t *t, const mb_hi
+ 	kom_sprintf_lite(s, "%s", t->name);
+ 	if (n_seg > 1 && seg_idx >= 0)
+ 		kom_sprintf_lite(s, "/%d", seg_idx + 1);
+-	kom_sprintf_lite(s, "\t%ld", (long)t->l_seq);
++	kom_sprintf_lite(s, "\t%ld", (int64_t)t->l_seq);
+ 	if (p == 0) { // for unmapped reads
+ 		kom_sprintf_lite(s, "\t*\t*\t*\t*\t*\t*\t*\t0\t0\t0\n");
+ 		return;
+ 	}
+ 	kom_sprintf_lite(s, "\t%d\t%d\t%c\t%s\t%ld\t%ld\t%ld\t%d\t%d\t%d\ttp:A:%c\ts1:i:%d\tcm:i:%d",
+-		p->qs, p->qe, p->rev? '-' : '+', l2b->ctg[p->tid].name, (long)l2b->ctg[p->tid].len, (long)p->ts, (long)p->te,
++		p->qs, p->qe, p->rev? '-' : '+', l2b->ctg[p->tid].name, (int64_t)l2b->ctg[p->tid].len, (int64_t)p->ts, (int64_t)p->te,
+ 		p->mlen, p->blen, p->mapq, p->parent == p->id? 'P' : 'S', p->score, p->cnt);
+ 	if (p->parent == p->id) kom_sprintf_lite(s, "\ts2:i:%d", p->subsc >= 0? p->subsc : 0);
+ 	if (p->p) {
+@@ -109,7 +109,7 @@ int mb_fmt_sam_hdr(kstring_t *str, const l2b_t *idx, const char *rg, const char
+ 	kom_sprintf_lite(str, "@HD\tVN:1.6\tSO:unsorted\tGO:query\n");
+ 	if (idx)
+ 		for (i = 0; i < idx->n_ctg; ++i)
+-			kom_sprintf_lite(str, "@SQ\tSN:%s\tLN:%ld\n", idx->ctg[i].name, idx->ctg[i].len);
++			kom_sprintf_lite(str, "@SQ\tSN:%s\tLN:%ld\n", idx->ctg[i].name, (int64_t)idx->ctg[i].len);
+ 	if (rg) ret = sam_write_rg_line(str, rg);
+ 	kom_sprintf_lite(str, "@PG\tID:minibwa\tPN:minibwa");
+ 	if (ver) kom_sprintf_lite(str, "\tVN:%s", ver);
+@@ -235,7 +235,7 @@ void mb_fmt_sam(void *km, kstring_t *s, const l2b_t *l2b, const mb_bseq1_t *t, i
+ 		} else kom_sprintf_lite(s, "\t*\t0\t0\t*");
+ 	} else {
+ 		this_tid = r->tid, this_pos = r->ts;
+-		kom_sprintf_lite(s, "\t%s\t%d\t%d\t", l2b->ctg[r->tid].name, r->ts+1, r->mapq);
++		kom_sprintf_lite(s, "\t%s\t%ld\t%d\t", l2b->ctg[r->tid].name, (int64_t)(r->ts+1), r->mapq);
+ 		write_sam_cigar(s, flag, 0, t->l_seq, r, opt->flag);
+ 	}
+ 
+@@ -251,16 +251,16 @@ void mb_fmt_sam(void *km, kstring_t *s, const l2b_t *l2b, const mb_bseq1_t *t, i
+ 				}
+ 				kom_sprintf_lite(s, "\t=\t");
+ 			} else kom_sprintf_lite(s, "\t%s\t", l2b->ctg[r_next->tid].name);
+-			kom_sprintf_lite(s, "%d\t", r_next->ts + 1);
++			kom_sprintf_lite(s, "%ld\t", (int64_t)(r_next->ts + 1));
+ 		} else if (r_next) { // && this_tid < 0
+-			kom_sprintf_lite(s, "\t%s\t%d\t", l2b->ctg[r_next->tid].name, r_next->ts + 1);
++			kom_sprintf_lite(s, "\t%s\t%ld\t", l2b->ctg[r_next->tid].name, (int64_t)(r_next->ts + 1));
+ 		} else if (this_tid >= 0) { // && r_next == NULL. In this case, mate is unmapped and placed at this segment's primary alignment
+ 			const mb_hit_t *r_pri;
+ 			r_pri = get_sam_pri(n_h, h);
+ 			if (r->tid == r_pri->tid)
+-				kom_sprintf_lite(s, "\t=\t%d\t", r_pri->ts + 1);
++				kom_sprintf_lite(s, "\t=\t%ld\t", (int64_t)(r_pri->ts + 1));
+ 			else
+-				kom_sprintf_lite(s, "\t%s\t%d\t", l2b->ctg[r_pri->tid].name, r_pri->ts + 1);
++				kom_sprintf_lite(s, "\t%s\t%ld\t", l2b->ctg[r_pri->tid].name, (int64_t)(r_pri->ts + 1));
+ 		} else kom_sprintf_lite(s, "\t*\t0\t"); // neither has coordinates
+ 		if (tlen > 0) ++tlen;
+ 		else if (tlen < 0) --tlen;
+@@ -316,7 +316,7 @@ void mb_fmt_sam(void *km, kstring_t *s, const l2b_t *l2b, const mb_bseq1_t *t, i
+ 					else l_M = q->te - q->ts, l_I = (q->qe - q->qs) - l_M;
+ 					clip5 = q->rev? t->l_seq - q->qe : q->qs;
+ 					clip3 = q->rev? q->qs : t->l_seq - q->qe;
+-					kom_sprintf_lite(s, "%s,%d,%c,", l2b->ctg[q->tid].name, q->ts+1, "+-"[q->rev]);
++					kom_sprintf_lite(s, "%s,%ld,%c,", l2b->ctg[q->tid].name, (int64_t)(q->ts+1), "+-"[q->rev]);
+ 					if (clip5) kom_sprintf_lite(s, "%dS", clip5);
+ 					if (l_M) kom_sprintf_lite(s, "%dM", l_M);
+ 					if (l_I) kom_sprintf_lite(s, "%dI", l_I);
+@@ -336,7 +336,7 @@ void mb_fmt_sam(void *km, kstring_t *s, const l2b_t *l2b, const mb_bseq1_t *t, i
+ 					for (i = 0; i < n_h; ++i) {
+ 						const mb_hit_t *q = &h[i];
+ 						if (i != r - h && q->parent == r - h && q->p->dp_max >= (double)opt->out_s * r->p->dp_max) {
+-							kom_sprintf_lite(s, "%s,%c%d,", l2b->ctg[q->tid].name, "+-"[q->rev], q->ts+1);
++							kom_sprintf_lite(s, "%s,%c%ld,", l2b->ctg[q->tid].name, "+-"[q->rev], (int64_t)(q->ts+1));
+ 							write_sam_cigar(s, 0, 0, t->l_seq, q, opt->flag);
+ 							kom_sprintf_lite(s, ",%d;", q->blen - q->mlen + q->p->n_ambi);
+ 						}
+diff --git a/kommon.c b/kommon.c
+index f97307b..524fde9 100644
+--- a/kommon.c
++++ b/kommon.c
+@@ -90,9 +90,9 @@ int64_t kom_sprintf_lite_core(void *km, kstring_t *s, const char *fmt, va_list a
+ 				}
+ 			} else if (*p == 'l' && *(p+1) == 'd') {
+ 				int i, l = 0;
+-				long c;
+-				unsigned long x;
+-				c = va_arg(ap, long);
++				int64_t c;
++				uint64_t x;
++				c = va_arg(ap, int64_t);
+ 				x = c >= 0? c : -c;
+ 				do { buf[l++] = x%10 + '0'; x /= 10; } while (x > 0);
+ 				if (c < 0) buf[l++] = '-';
+diff --git a/kommon.h b/kommon.h
+index b913549..fb8c3f5 100644
+--- a/kommon.h
++++ b/kommon.h
+@@ -17,7 +17,7 @@
+ 	} while (0)
+ 
+ #define kom_roundup32(x) (--(x), (x)|=(x)>>1, (x)|=(x)>>2, (x)|=(x)>>4, (x)|=(x)>>8, (x)|=(x)>>16, ++(x))
+-#define kom_roundup64(x) (--(x), (x)|=(x)>>1, (x)|=(x)>>2, (x)|=(x)>>4, (x)|=(x)>>8, (x)|=(x)>>16, (x)|=(x)>>32, ++(x))
++#define kom_roundup64(x) (--(x), (x)|=(x)>>1, (x)|=(x)>>2, (x)|=(x)>>4, (x)|=(x)>>8, (x)|=(x)>>16, (x)|=(uint64_t)(x)>>32, ++(x))
+ 
+ #define kom_reverse(type, n, a) do { \
+ 		size_t i; \
+diff --git a/kseq.h b/kseq.h
+index 9459131..a8129a5 100644
+--- a/kseq.h
++++ b/kseq.h
+@@ -95,7 +95,7 @@ typedef struct __kstring_t {
+ #endif
+ 
+ #ifndef kroundup64
+-#define kroundup64(x) (--(x), (x)|=(x)>>1, (x)|=(x)>>2, (x)|=(x)>>4, (x)|=(x)>>8, (x)|=(x)>>16, (x)|=(x)>>32, ++(x))
++#define kroundup64(x) (--(x), (x)|=(x)>>1, (x)|=(x)>>2, (x)|=(x)>>4, (x)|=(x)>>8, (x)|=(x)>>16, (x)|=(uint64_t)(x)>>32, ++(x))
+ #endif
+ 
+ #define __KS_GETUNTIL(SCOPE, __read) \
+diff --git a/ksw2_ll_sse.c b/ksw2_ll_sse.c
+index 2e4fb31..7c9cb25 100644
+--- a/ksw2_ll_sse.c
++++ b/ksw2_ll_sse.c
+@@ -5,6 +5,8 @@
+ 
+ #if defined(__ARM_NEON)
+ #include "s2n-lite.h"
++#elif defined(__SSE4_1__)
++#include <smmintrin.h>
+ #elif defined(__SSE2__)
+ #include <xmmintrin.h>
+ #else
+diff --git a/kthread.c b/kthread.c
+index ffdf940..cc994c6 100644
+--- a/kthread.c
++++ b/kthread.c
+@@ -53,6 +53,9 @@ static void *ktf_worker(void *data)
+ 
+ void kt_for(int n_threads, void (*func)(void*,long,int), void *data, long n)
+ {
++#ifdef __EMSCRIPTEN__
++	n_threads = 1; // single-threaded build: -t is a no-op
++#endif
+ 	if (n_threads > 1) {
+ 		int i;
+ 		kt_for_t t;
+@@ -134,6 +137,19 @@ void kt_pipeline(int n_threads, void *(*func)(void*, int, void*), void *shared_d
+ 	int i;
+ 
+ 	if (n_threads < 1) n_threads = 1;
++#ifdef __EMSCRIPTEN__
++	// Single-threaded build: no pthread_create, so run the same order a single worker would
++	n_threads = 1;
++	{
++		int step;
++		void *data = 0;
++		for (step = 0; step < n_steps; ++step) {
++			data = func(shared_data, step, step? data : 0);
++			if (data == 0 && step != n_steps - 1) break; // ktp_worker stops on a NULL result
++		}
++	}
++	return;
++#endif
+ 	aux.n_workers = n_threads;
+ 	aux.n_steps = n_steps;
+ 	aux.func = func;
