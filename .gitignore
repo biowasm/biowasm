@@ -18,6 +18,7 @@ tools/*/src/
 tools/gffread/gclib/
 tools/hmmer/easel/
 tools/hmmer/simde/
+tools/minibwa/simde/
 
 # Copies of the examples that the tests rewrite to point at stg or at build/
 *.stg.html
