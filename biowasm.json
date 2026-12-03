@@ -374,6 +374,19 @@
 			]
 		},
 		{
+			"name": "hyphy3",
+			"url": "https://github.com/veg/hyphy-3",
+			"programs": ["hyphy3", "hyphy3-simd"],
+			"description": "Detect natural selection in sequence alignments (FEL, MEME, BUSTED, aBSREL)",
+			"categories": ["phylogenetics"],
+			"versions": [
+				{
+					"version": "0.0.3",
+					"branch": "v0.0.3"
+				}
+			]
+		},
+		{
 			"name": "infernal",
 			"url": "https://github.com/EddyRivasLab/infernal",
 			"sources": [{ "path": "easel", "url": "https://github.com/EddyRivasLab/easel.git", "branch": "infernal-1.1.5" }, { "path": "hmmer", "url": "https://github.com/EddyRivasLab/hmmer.git", "branch": "infernal-1.1.5" }, { "path": "simde", "url": "https://github.com/simd-everywhere/simde.git", "branch": "v0.8.2" }],
