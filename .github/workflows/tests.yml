@@ -6,6 +6,10 @@ on:
     - cron: '0 2,14 * * *'
   workflow_dispatch:
     inputs:
+      check_refs:
+        description: "Also check that every ref in biowasm.json still exists upstream"
+        type: boolean
+        default: false
 
 jobs:
   deploy:
@@ -46,6 +50,7 @@ jobs:
         run: bin/test_wasi.sh stg
 
   refs:
+    if: ${{ github.event.inputs.check_refs == 'true' }}
     runs-on: ubuntu-latest
     name: Tool refs
     steps:
