@@ -11,10 +11,10 @@ const NB_PACKAGES = CONFIG.tools.filter(t => t.listed !== false).length;
 
 // Languages that tools are compiled from, shown under the title with the colors GitHub uses for them
 const LANGUAGES = [
-	{ name: "C/C++", color: "#f34b7d" },
-	{ name: "Rust", color: "#dea584" },
-	{ name: "Go", color: "#00add8" },
-	{ name: "Nim", color: "#ffc200" }
+	{ id: "c", name: "C/C++", color: "#f34b7d" },
+	{ id: "rust", name: "Rust", color: "#dea584" },
+	{ id: "go", name: "Go", color: "#00add8" },
+	{ id: "nim", name: "Nim", color: "#ffc200" }
 ];
 
 const WHY = [
@@ -58,9 +58,9 @@ const USERS = [
 			<p class="fs-5 mb-3">Use command-line tools in your web apps with just a few lines of code. Powered by WebAssembly.</p>
 			<div class="languages d-flex flex-wrap mb-4">
 				{#each LANGUAGES as language}
-					<span class="language d-inline-flex align-items-center rounded-pill border bg-body fw-medium">
+					<a href="{CONFIG.url}?language={language.id}" class="language d-inline-flex align-items-center rounded-pill border bg-body fw-medium text-body text-decoration-none">
 						<span class="language-dot rounded-circle" style:background={language.color}></span>{language.name}
-					</span>
+					</a>
 				{/each}
 			</div>
 			<div class="d-flex flex-wrap gap-2">
@@ -188,6 +188,9 @@ const USERS = [
 	padding: 0.2rem 0.65rem 0.2rem 0.5rem;
 	font-size: 0.8125rem;
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+.language:hover {
+	border-color: var(--bs-primary) !important;
 }
 .language-dot {
 	width: 0.5rem;
