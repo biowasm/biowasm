@@ -18,6 +18,7 @@ const isStg = browser && (location.hostname.startsWith("stg.") || location.hostn
 $: ({ tool, version, usedBy } = data);
 $: code = codeSamples[`../tools/${tool.name}/examples/${version.branch}.html`];
 $: codeSample = isStg && code ? withStgEnv(code) : code;
+$: wasiPrograms = (tool.programs || [tool.name]).filter(program => getFileSize(tool.name, version.version, `${program}.wasi.wasm`));
 
 // Add `env: "stg"` to the Aioli config, whether or not the sample already passes options
 function withStgEnv(code) {
@@ -115,31 +116,47 @@ async function downloadAsZip(program) {
 	<!-- Tooltip doesn't work with SSR -->
 	{#if browser}
 		<a href="/documentation#no-cdn">
-			<Icon id="info-files-{tool.name}" name="question-circle-fill" class="text-info" />
+			<Icon id="info-files-{tool.name}" name="question-circle" class="text-muted" />
 		</a>
 	{/if}
 </h5>
-{#each tool.programs || [tool.name] as program}
-	<h6 class="mt-3">
-		{program}
+<div class="row row-cols-1 row-cols-md-2 row-cols-xl-3">
+	{#each tool.programs || [tool.name] as program}
+		<div class="col">
+			<h6 class="mt-3">
+				{program}
 		
-		<small class="text-muted fw-normal">{formatSize(programSize(program))}</small>
+				<small class="text-muted fw-normal">{formatSize(programSize(program))}</small>
 
-		<!-- Button to download all files for this program -->
-		<span on:click={() => downloadAsZip(program)} on:keypress={() => downloadAsZip(program)}>
-			<Badge class="ms-2" color={busyDownload ? "secondary" : "primary"} style="cursor: {busyDownload ? "default" : "pointer"}">
-				<Icon name="download" />
-				<span class="ps-1">Download as .zip</span>
-			</Badge>
-		</span>
-	</h6>
-	<ListGroup>
-		{#each tool.files || ["js", "wasm"] as extension}
-			<ListGroupItem tag="a" href={getToolURL(tool.name, version.version, `${program}.${extension}`)} action
-				class="d-flex justify-content-between align-items-center">
-				<span>{program}.{extension}</span>
-				<small class="text-muted">{formatSize(getFileSize(tool.name, version.version, `${program}.${extension}`))}</small>
-			</ListGroupItem>
+				<!-- Button to download all files for this program -->
+				<span on:click={() => downloadAsZip(program)} on:keypress={() => downloadAsZip(program)}>
+					<Badge class="ms-2" color={busyDownload ? "secondary" : "primary"} style="cursor: {busyDownload ? "default" : "pointer"}">
+						<Icon name="download" />
+						<span class="ps-1">Download as .zip</span>
+					</Badge>
+				</span>
+			</h6>
+			<ListGroup>
+				{#each tool.files || ["js", "wasm"] as extension}
+					<ListGroupItem tag="a" href={getToolURL(tool.name, version.version, `${program}.${extension}`)} action
+						class="d-flex justify-content-between align-items-center">
+						<span>{program}.{extension}</span>
+						<small class="text-muted">{formatSize(getFileSize(tool.name, version.version, `${program}.${extension}`))}</small>
+					</ListGroupItem>
+				{/each}
+			</ListGroup>
+		</div>
+	{/each}
+</div>
+
+<!-- WASI builds run outside the browser -->
+{#if wasiPrograms.length > 0}
+	<p class="mt-4 text-muted small">
+		Need to run <strong>{tool.name}</strong> outside the browser? Download
+		{#each wasiPrograms as program, i}
+			<a href={getToolURL(tool.name, version.version, `${program}.wasi.wasm`)}>{program}.wasi.wasm</a>
+			({formatSize(getFileSize(tool.name, version.version, `${program}.wasi.wasm`))}){i < wasiPrograms.length - 1 ? ", " : ""}
 		{/each}
-	</ListGroup>
-{/each}
+		and run {wasiPrograms.length > 1 ? "them" : "it"} on the command-line with wasmtime.
+	</p>
+{/if}
