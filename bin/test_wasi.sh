@@ -99,6 +99,11 @@ expect tools/bwa/wasi/examples/v0.7.19.sh \
 	$'read1\t0\tchr1\t31\t60\t100M' \
 	$'read2\t16\tchr1\t201\t60\t100M'
 
+expect tools/minibwa/wasi/examples/v0.7.sh \
+	$'@PG\tID:minibwa\tPN:minibwa\tVN:0.7-r421\tCL:minibwa map ref reads.fq' \
+	$'read1\t0\tchr1\t31\t60\t100M' \
+	$'read2\t16\tchr1\t201\t60\t100M'
+
 expect tools/minimap2/wasi/examples/v2.31.sh \
 	$'read1\t0\tchr1\t31\t60\t100M' \
 	$'read3\t0\tchr1\t381\t60\t100M'
@@ -156,11 +161,11 @@ expect tools/infernal/wasi/examples/infernal-1.1.5.sh \
 	"(1) !     1e-32   71.4   0.0  tRNA5          1     72 +  cm    no 0.50  -" \
 	"INFERNAL-1 [converted from 1.1.5]"
 
-expect tools/ivar/wasi/examples/v1.3.1.sh \
-	$'amplicon1_LEFT\t4' \
-	"Trimmed primers from 100% (8) of reads." \
-	$'ref\t40\tT\tC\t1\t0\t40\t3\t0\t40\t0.75\t4\t0.114286\tFALSE' \
-	$'>Consensus_consensus_threshold_0_quality_20\nTGCTG'
+expect tools/ivar/wasi/examples/v1.4.4.sh \
+	$'amplicon1_RIGHT\t4' \
+	"Trimmed primers from 100% (7) of reads." \
+	$'ref\t40\tT\tC\t0\t0\t0\t3\t0\t40\t0.75\t4\t0.05\tFALSE' \
+	$'>Consensus_consensus_threshold_0_quality_20\nGTGCTG'
 
 expect tools/jq/wasi/examples/jq-1.7.sh \
 	$'BRCA1\nTP53' \
@@ -181,6 +186,11 @@ expect tools/libarchive/wasi/examples/v3.7.2.sh \
 expect tools/modbam2bed/wasi/examples/v0.9.5.sh \
 	$'ecoli1\t2576\t2577\t5mC\t500\t+\t2576\t2577\t0,0,0\t2\t100.00\t0\t1\t0\t0\t0' \
 	$'ecoli1\t2606\t2607\t5mC\t1000\t+\t2606\t2607\t0,0,0\t2\t50.00\t1\t1\t0\t0\t0'
+
+expect tools/mosdepth/wasi/examples/v0.3.15.sh \
+	$'chrom\tlength\tbases\tmean\tmin\tmax\nMT\t16569\t80\t0.00\t0\t1\ntotal\t16569\t80\t0.00\t0\t1' \
+	$'MT\t0\t80\t1\nMT\t80\t16569\t0' \
+	$'MT\t0\t4000\t0.02\nMT\t4000\t8000\t0.00'
 
 expect tools/tree/wasi/examples/2.0.4.sh \
 	"└── main.c" \

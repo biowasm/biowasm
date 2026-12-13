@@ -201,14 +201,14 @@ index 2e4fb31..7c9cb25 100644
  #include <xmmintrin.h>
  #else
 diff --git a/kthread.c b/kthread.c
-index ffdf940..cc994c6 100644
+index ffdf940..c86e1f6 100644
 --- a/kthread.c
 +++ b/kthread.c
 @@ -53,6 +53,9 @@ static void *ktf_worker(void *data)
  
  void kt_for(int n_threads, void (*func)(void*,long,int), void *data, long n)
  {
-+#ifdef __EMSCRIPTEN__
++#ifdef __wasm__
 +	n_threads = 1; // single-threaded build: -t is a no-op
 +#endif
  	if (n_threads > 1) {
@@ -218,7 +218,7 @@ index ffdf940..cc994c6 100644
  	int i;
  
  	if (n_threads < 1) n_threads = 1;
-+#ifdef __EMSCRIPTEN__
++#ifdef __wasm__
 +	// Single-threaded build: no pthread_create, so run the same order a single worker would
 +	n_threads = 1;
 +	{

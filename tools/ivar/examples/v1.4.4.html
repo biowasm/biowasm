@@ -1,0 +1,40 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["samtools/1.25", "ivar/1.4.4"]);
+
+// A 120bp amplicon with a primer at each end, and 8 reads; fwd4 has a 3bp deletion
+const ref = "CCGTAATGCCTTTCCCTAACAGAGTTTTTCGAACTCGTGTTGTCGAGCGACGGAATTAGATCAGTTAAATGGCAGAAAACTGGCAGGGCTTTTAGTCGTGGGATGATCAGTGGGTAAAGG";
+const fwd = ref.slice(0, 39) + "C" + ref.slice(40, 60);
+const read = (name, flag, pos, cigar, seq) => [name, flag, "ref", pos, 60, cigar, "*", 0, 0, seq, "I".repeat(seq.length)].join("\t");
+await CLI.mount([
+	{ name: "ref.fa", data: `>ref\n${ref}\n` },
+	{ name: "primers.bed", data: "ref\t0\t20\tamplicon1_LEFT\t60\t+\nref\t100\t120\tamplicon1_RIGHT\t60\t-\n" },
+	{ name: "reads.sam", data: [
+		"@HD\tVN:1.6\tSO:coordinate",
+		"@SQ\tSN:ref\tLN:120",
+		...[1, 2, 3].map(i => read(`fwd${i}`, 0, 1, "60M", fwd)),
+		read("fwd4", 0, 1, "38M3D19M", ref.slice(0, 38) + ref.slice(41, 60)),
+		...[1, 2, 3, 4].map(i => read(`rev${i}`, 16, 61, "60M", ref.slice(60)))
+	].join("\n") + "\n" }
+]);
+await CLI.exec("samtools view -b -o reads.bam reads.sam");
+
+// Soft-clip the primers off the reads
+await CLI.exec("ivar trim -i reads.bam -b primers.bed -p trimmed");
+const trimmed = await CLI.exec("samtools view trimmed.bam");
+
+// Call variants. With -G, new in v1.4.4, the deletion counts towards the depth at position 40.
+// The pileup is the last argument since there is no stdin to pipe it into
+await CLI.exec("samtools mpileup -aa -A -d 0 -B -Q 0 --reference ref.fa -o reads.pileup reads.bam");
+await CLI.exec("ivar variants -p variants -G -r ref.fa reads.pileup");
+const variants = await CLI.cat("variants.tsv");
+
+document.getElementById("trimmed").innerHTML = trimmed;
+document.getElementById("variants").innerHTML = variants;
+</script>
+
+<h4>Output of <code>ivar trim</code>:</h4>
+<pre id="trimmed">Loading...</pre>
+
+<h4>Output of <code>ivar variants</code>:</h4>
+<pre id="variants">Loading...</pre>

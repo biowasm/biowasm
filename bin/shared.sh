@@ -129,6 +129,10 @@ function WASI_RUST() {
 	rustup target add wasm32-wasip1
 }
 
+# Nim tools: like EM_NIM_FLAGS, for wasi-sdk (EM_NIM installs Nim for both). Nim's own allocator
+# expects page-aligned memory from mmap, which WASI only emulates, so it uses malloc instead
+WASI_NIM_FLAGS="--cpu:wasm32 --os:linux --threads:off --mm:orc -d:useMalloc --cc:clang --clang.exe:wasm32-wasip1-clang --clang.linkerexe:wasm32-wasip1-clang"
+
 # Functions that wasi-sdk's libc lacks or that always fail there (mkstemp, popen, getuid, umask...)
 WASI_EXTRAS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/wasi-extras.c"
 # Install wasi-sdk on first use, plus the libraries many tools need, so -lz, -lbz2, -llzma and -lsqlite3 just work
@@ -189,5 +193,5 @@ CFLAGS_LZMA="-I${DIR_LZMA}/api -I${DIR_LZMA}/api/lzma"
 LDFLAGS_LZMA="-L${DIR_LZMA}/.libs"
 
 # Export vars and functions
-export SOURCE_DATE_EPOCH EM_FLAGS EM_FLAGS_SIMD EM_FLAGS_GO EM_NIM_FLAGS EMCC_CFLAGS EM_CONFIGURE_FLAGS EM_CMAKE_FLAGS CFLAGS_LZMA LDFLAGS_LZMA WASI_CONFIGURE_FLAGS WASI_CMAKE_FLAGS WASI_CFLAGS WASI_LDFLAGS WASI_SIMD_CFLAGS WASI_EXCEPTIONS_CFLAGS WASI_EXCEPTIONS_LDFLAGS WASI_EXTRAS;
+export SOURCE_DATE_EPOCH EM_FLAGS EM_FLAGS_SIMD EM_FLAGS_GO EM_NIM_FLAGS EMCC_CFLAGS EM_CONFIGURE_FLAGS EM_CMAKE_FLAGS CFLAGS_LZMA LDFLAGS_LZMA WASI_CONFIGURE_FLAGS WASI_CMAKE_FLAGS WASI_CFLAGS WASI_LDFLAGS WASI_SIMD_CFLAGS WASI_EXCEPTIONS_CFLAGS WASI_EXCEPTIONS_LDFLAGS WASI_NIM_FLAGS WASI_EXTRAS;
 export -f EM_GNU_NANOSLEEP EM_GNU_STRCASESTR_LINEAR EM_RUST EM_RUST_FLAGS EM_GO EM_NIM WASI_SDK WASI_RUST;

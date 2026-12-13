@@ -1,0 +1,53 @@
+diff --git a/src/ivar.cpp b/src/ivar.cpp
+index 3778b59..6b10725 100755
+--- a/src/ivar.cpp
++++ b/src/ivar.cpp
+@@ -268,6 +268,9 @@ std::string get_filename_without_extension(std::string f, std::string ext) {
+  */
+ 
+ int main(int argc, char *argv[]) {
++  // biowasm: main() is called once per command, so start from a clean state
++  optind = 1;
++  g_args = args_t();
+   if (argc == 1) {
+     print_usage();
+     return -1;
+@@ -421,12 +424,15 @@ int main(int argc, char *argv[]) {
+         (g_args.min_threshold < 0 || g_args.min_threshold > 1)
+             ? 0.03
+             : g_args.min_threshold;
+-    if (isatty(STDIN_FILENO)) {
++    // biowasm: there is no stdin to pipe into, so the pileup can be the last argument
++    std::ifstream file;
++    if (optind < argc) file.open(argv[optind]);
++    if (optind >= argc && isatty(STDIN_FILENO)) {
+       std::cout << "Please pipe mpileup into `ivar variants` command.\n\n";
+       print_variants_usage();
+       return -1;
+     }
+-    res = call_variants_from_plup(std::cin, g_args.prefix, g_args.min_qual,
++    res = call_variants_from_plup(optind < argc ? file : std::cin, g_args.prefix, g_args.min_qual,
+                                   g_args.min_threshold, g_args.min_depth,
+                                   g_args.ref, g_args.gff, g_args.gapped_depth);
+   }
+@@ -479,7 +485,10 @@ int main(int argc, char *argv[]) {
+       print_consensus_usage();
+       return -1;
+     }
+-    if (isatty(STDIN_FILENO)) {
++    // biowasm: there is no stdin to pipe into, so the pileup can be the last argument
++    std::ifstream file;
++    if (optind < argc) file.open(argv[optind]);
++    if (optind >= argc && isatty(STDIN_FILENO)) {
+       std::cout << "Please pipe mpileup into `ivar consensus` command.\n\n";
+       print_consensus_usage();
+       return -1;
+@@ -502,7 +511,7 @@ int main(int argc, char *argv[]) {
+       std::cout << "Regions with depth less than minimum depth covered by: "
+                 << g_args.gap << std::endl;
+     res = call_consensus_from_plup(
+-        std::cin, g_args.seq_id, g_args.prefix, g_args.min_qual,
++        optind < argc ? file : std::cin, g_args.seq_id, g_args.prefix, g_args.min_qual,
+         g_args.min_threshold, g_args.min_depth, g_args.gap,
+         g_args.keep_min_coverage, g_args.min_insert_threshold);
+   } else if (cmd.compare("removereads") == 0) {
