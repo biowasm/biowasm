@@ -1,0 +1,62 @@
+diff --git a/depthstat.nim b/depthstat.nim
+index 7ca5b18..13f3672 100644
+--- a/depthstat.nim
++++ b/depthstat.nim
+@@ -1,7 +1,7 @@
+ 
+ type
+   depth_stat* = object
+-    cum_length*: int
++    cum_length*: int64
+     cum_depth*: uint64
+     min_depth*: uint32
+     max_depth*: uint32
+diff --git a/mosdepth.nim b/mosdepth.nim
+index d2580dd..157a0f3 100644
+--- a/mosdepth.nim
++++ b/mosdepth.nim
+@@ -869,6 +869,7 @@ proc main(bam: hts.Bam, chrom: region_t, mapq: int, min_len: int, max_len: int,
+     stderr.write_line("[mosdepth] error writing per-base file\n")
+     quit(1)
+   close(fh_global_dist)
++  close(fh_summary)
+ 
+ proc check_chrom(r: region_t, targets: seq[Target]) =
+   if r == nil: return
+@@ -893,6 +894,7 @@ proc check_cram_has_ref(cram_path: string, fasta: string) =
+     quit(1)
+ 
+ when(isMainModule):
++  output_summary_header = true
+   when not defined(release) and not defined(lto):
+     stderr.write_line "[mosdepth] WARNING: built in debug mode; will be slow"
+ 
+@@ -982,6 +984,7 @@ Other options:
+     stderr.write_line("[mosdepth] error only one of --fast-mode and --fragment-mode can be specified")
+     quit(2)
+ 
++  region = ""
+   if $args["--by"] != "nil":
+     region = $args["--by"]
+   else:
+@@ -989,9 +992,10 @@ Other options:
+       stderr.write_line("[mosdepth] error --thresholds can only be used when --by is specified.")
+       quit(2)
+   GC_disableMarkAndSweep()
++  let fasta_path = $args["--fasta"]
+   var fasta: cstring = nil
+   if $args["--fasta"] != "nil":
+-    fasta = cstring($args["--fasta"])
++    fasta = cstring(fasta_path)
+ 
+   var
+     eflag: uint16 = uint16(S.parse_int($args["--flag"]))
+@@ -1000,7 +1004,7 @@ Other options:
+     chrom = region_line_to_region($args["--chrom"])
+     bam: Bam
+   check_cram_has_ref($args["<BAM-or-CRAM>"], $args["--fasta"])
+-  open(bam, $args["<BAM-or-CRAM>"], threads = threads, index = true, fai = fasta)
++  if not open(bam, $args["<BAM-or-CRAM>"], threads = 0, index = true, fai = fasta): quit(2)
+   if bam.idx == nil:
+     stderr.write_line("[mosdepth] error alignment file must be indexed")
+     quit(2)

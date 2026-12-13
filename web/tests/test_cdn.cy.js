@@ -96,6 +96,11 @@ const EXPECTED_OUTPUTS = {
 		`ds:Z::14-cc:1*ct:2+atc:9*ag:12*tc:1*ac:7*tc:4-t:1*ag:48*ag:2*ag:21*tc*tc:8-[t]:2*ag:5*tc:2*ag:4*ct*ac*ct:2*tc*ct:2*ag:4*ag:17*ga:2*ag*tc:9*ag:5*tc:23*ag:11*ta:1*ag*ct:21*tc:10*tc:21*tc:30*ag:7*ct:6*ag*ga*ct:7*ag:13+[t]:2*at*ct*ct*ct*ct:19*ct:1*ct:12*ag:6*ct*ca:2*tc:1*ga:1*ct:8*ga:19*ct:24*ag:42*ct:1*ct:1`
 	],
 	"tools/modbam2bed/examples/v0.9.5.html": [`ecoli1\t100904\t100905\t5mC\t1000\t+\t100904\t100905\t0,0,0\t1\t0.00`],
+	"tools/mosdepth/examples/v0.3.15.html": [
+		`chrom\tlength\tbases\tmean\tmin\tmax\nMT\t16569\t80\t0.00\t0\t1\ntotal\t16569\t80\t0.00\t0\t1`,
+		`MT\t0\t80\t1\nMT\t80\t16569\t0`,
+		`MT\t0\t4000\t0.02\nMT\t4000\t8000\t0.00\nMT\t8000\t12000\t0.00\nMT\t12000\t16000\t0.00\nMT\t16000\t16569\t0.00`
+	],
 	"tools/samtools/examples/1.10.html": [`r003	16	ref	29	30	6H5M	*	0	0	TAGGC	*\nr001	83	ref	37	30	9M	=	7	-39	CAGCGCCAT	*`],
 	"tools/samtools/examples/1.17.html": [
 		`r003	16	ref	29	30	6H5M	*	0	0	TAGGC	*\nr001	83	ref	37	30	9M	=	7	-39	CAGCGCCAT	*`, // output of samtools view

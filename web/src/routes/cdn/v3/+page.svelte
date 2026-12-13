@@ -6,7 +6,7 @@ import { getToolURL, getFileSize, formatSize } from "$lib/utils";
 import Sparkline from "$components/Sparkline.svelte";
 
 // Labels for the "language" field in biowasm.json
-const LANGUAGES = { c: "C/C++", rust: "Rust", go: "Go" };
+const LANGUAGES = { c: "C/C++", rust: "Rust", go: "Go", nim: "Nim" };
 </script>
 
 <script>
@@ -64,7 +64,7 @@ function hasSimd(tool) {
 	return (tool.programs || []).some(p => p.endsWith("-simd"));
 }
 
-// Only Rust and Go tools set "language" in biowasm.json
+// Only Rust, Go and Nim tools set "language" in biowasm.json
 function getLanguage(tool) {
 	return tool.language || "c";
 }

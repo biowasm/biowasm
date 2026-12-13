@@ -565,6 +565,23 @@
 			]
 		},
 		{
+			"name": "mosdepth",
+			"url": "https://github.com/brentp/mosdepth.git",
+			"sources": [{ "path": "hts-nim", "url": "https://github.com/brentp/hts-nim.git", "branch": "v0.3.32" }],
+			"programs": ["mosdepth"],
+			"description": "Fast BAM/CRAM depth calculation",
+			"language": "nim",
+			"categories": ["quality-control"],
+			"files": ["js", "wasm", "data"],
+			"versions": [
+				{
+					"version": "0.3.15",
+					"branch": "v0.3.15",
+					"dependencies": [{ "name": "htslib", "version": "1.25" }]
+				}
+			]
+		},
+		{
 			"name": "mummer4",
 			"url": "https://github.com/mummer4/mummer.git",
 			"programs": ["nucmer"],

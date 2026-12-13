@@ -1,0 +1,28 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+// Need bgzip to read bgzipped BED output
+const CLI = await new Aioli(["mosdepth/0.3.15", "htslib/bgzip/1.25"]);
+
+// Depth along chrMT of small .bam file
+const bam = "/mosdepth/tests/ovl.bam";
+await CLI.exec(`mosdepth --chrom MT sample ${bam}`);
+const summary = await CLI.cat("sample.mosdepth.summary.txt");
+const perBase = await CLI.exec("bgzip -dc sample.per-base.bed.gz");
+
+// Mean depth in 4kb windows
+await CLI.exec(`mosdepth --chrom MT --by 4000 --no-per-base windows ${bam}`);
+const windows = await CLI.exec("bgzip -dc windows.regions.bed.gz");
+
+document.getElementById("summary").innerHTML = summary;
+document.getElementById("per-base").innerHTML = perBase;
+document.getElementById("windows").innerHTML = windows;
+</script>
+
+<h4>Summary (<code>sample.mosdepth.summary.txt</code>):</h4>
+<pre id="summary">Loading...</pre>
+
+<h4>Per-base depth (<code>sample.per-base.bed.gz</code>):</h4>
+<pre id="per-base">Loading...</pre>
+
+<h4>Mean depth in 4kb windows (<code>windows.regions.bed.gz</code>):</h4>
+<pre id="windows">Loading...</pre>

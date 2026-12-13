@@ -94,6 +94,21 @@ function EM_GO() {
 	export GOFLAGS=-buildvcs=false GOTOOLCHAIN=local
 }
 
+# Nim tools: install the toolchain pinned here. Nim compiles to C and -d:emscripten makes emcc
+# its C compiler and linker, so build with $EM_NIM_FLAGS and give the linker $EM_FLAGS via --passL
+function EM_NIM() {
+	echo "Running EM_NIM..."
+	local version=${NIM_VERSION:-2.4.2}
+	if [[ "$("$HOME/.nim/bin/nim" --version 2>/dev/null | head -n1)" != *"Version $version "* ]]; then
+		rm -rf "$HOME/.nim" && mkdir -p "$HOME/.nim"
+		curl -sSfL "https://nim-lang.org/download/nim-$version-linux_$(dpkg --print-architecture | sed s/amd64/x64/).tar.xz" | tar -xJ -C "$HOME/.nim" --strip-components=1
+	fi
+	export PATH="$HOME/.nim/bin:$PATH"
+}
+# ORC because Nim's refc memory manager scans the C stack, which misses WebAssembly locals and
+# frees live objects. main() comes from bin/nim-main.c because Nim's own can only run once
+EM_NIM_FLAGS="--cpu:wasm32 --os:linux -d:emscripten --threads:off --mm:orc --noMain --passL:$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/nim-main.c"
+
 WASI_CONFIGURE_FLAGS="--host=wasm32-wasi"
 WASI_CMAKE_FLAGS="-DCMAKE_TOOLCHAIN_FILE=/opt/wasi-sdk/share/cmake/wasi-sdk-p1.cmake"
 # Emulate process IDs/CPU clocks/signals/mmap/ru_maxrss since not supported otherwise
@@ -174,5 +189,5 @@ CFLAGS_LZMA="-I${DIR_LZMA}/api -I${DIR_LZMA}/api/lzma"
 LDFLAGS_LZMA="-L${DIR_LZMA}/.libs"
 
 # Export vars and functions
-export SOURCE_DATE_EPOCH EM_FLAGS EM_FLAGS_SIMD EM_FLAGS_GO EMCC_CFLAGS EM_CONFIGURE_FLAGS EM_CMAKE_FLAGS CFLAGS_LZMA LDFLAGS_LZMA WASI_CONFIGURE_FLAGS WASI_CMAKE_FLAGS WASI_CFLAGS WASI_LDFLAGS WASI_SIMD_CFLAGS WASI_EXCEPTIONS_CFLAGS WASI_EXCEPTIONS_LDFLAGS WASI_EXTRAS;
-export -f EM_GNU_NANOSLEEP EM_GNU_STRCASESTR_LINEAR EM_RUST EM_RUST_FLAGS EM_GO WASI_SDK WASI_RUST;
+export SOURCE_DATE_EPOCH EM_FLAGS EM_FLAGS_SIMD EM_FLAGS_GO EM_NIM_FLAGS EMCC_CFLAGS EM_CONFIGURE_FLAGS EM_CMAKE_FLAGS CFLAGS_LZMA LDFLAGS_LZMA WASI_CONFIGURE_FLAGS WASI_CMAKE_FLAGS WASI_CFLAGS WASI_LDFLAGS WASI_SIMD_CFLAGS WASI_EXCEPTIONS_CFLAGS WASI_EXCEPTIONS_LDFLAGS WASI_EXTRAS;
+export -f EM_GNU_NANOSLEEP EM_GNU_STRCASESTR_LINEAR EM_RUST EM_RUST_FLAGS EM_GO EM_NIM WASI_SDK WASI_RUST;

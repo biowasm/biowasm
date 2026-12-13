@@ -13,7 +13,8 @@ const NB_PACKAGES = CONFIG.tools.filter(t => t.listed !== false).length;
 const LANGUAGES = [
 	{ name: "C/C++", color: "#f34b7d" },
 	{ name: "Rust", color: "#dea584" },
-	{ name: "Go", color: "#00add8" }
+	{ name: "Go", color: "#00add8" },
+	{ name: "Nim", color: "#ffc200" }
 ];
 
 const WHY = [
@@ -159,7 +160,7 @@ const USERS = [
 		<div class="h-100 p-5 rounded-3">
 			<h2 class="fs-4 fw-bold">Supported Tools</h2>
 			<p>
-				Biowasm supports many C, C++, Rust and Go bioinformatics tools (<LinkPackage tool="samtools" />, <LinkPackage tool="bedtools" />, <LinkPackage tool="bcftools" />, <LinkPackage tool="bowtie2" />, <LinkPackage tool="minimap2" />, <LinkPackage tool="fastp" />, <LinkPackage tool="wgsim" />, <LinkPackage tool="perbase" />, <LinkPackage tool="rammap" />, <LinkPackage tool="seqkit" />, etc.)
+				Biowasm supports many C, C++, Rust, Go and Nim bioinformatics tools (<LinkPackage tool="samtools" />, <LinkPackage tool="bedtools" />, <LinkPackage tool="bcftools" />, <LinkPackage tool="bowtie2" />, <LinkPackage tool="minimap2" />, <LinkPackage tool="fastp" />, <LinkPackage tool="wgsim" />, <LinkPackage tool="perbase" />, <LinkPackage tool="rammap" />, <LinkPackage tool="seqkit" />, <LinkPackage tool="mosdepth" />, etc.)
 				and general data wrangling utilities (<LinkPackage tool="jq" />, <LinkPackage tool="gawk" />, <LinkPackage tool="grep" />, <LinkPackage tool="sed" />, etc.)
 			</p>
 			<a href={CONFIG.url} class="btn btn-outline-primary" type="button">

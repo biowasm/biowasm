@@ -1,0 +1,65 @@
+diff --git a/src/hts/bam.nim b/src/hts/bam.nim
+index e85f635..2bcd3dc 100644
+--- a/src/hts/bam.nim
++++ b/src/hts/bam.nim
+@@ -183,7 +183,7 @@ proc start*(r: Record): int64 {.inline.} =
+ 
+ proc stop*(r: Record): int {.inline.} =
+   ## `stop` returns end position of the read.
+-  return bam_endpos(r.b)
++  return int(bam_endpos(r.b))
+ 
+ proc qname*(r: Record): string {. inline .} =
+   ## `qname` returns the query name.
+@@ -325,7 +325,7 @@ proc finalize_bam(ibam: Bam) =
+ proc finalize_record(rec: Record) =
+   bam_destroy1(rec.b)
+ 
+-proc copy*(r: Record): Record {.noInit.} =
++proc copy*(r: Record): Record =
+   ## `copy` makes a copy of the record.
+   new(result, finalize_record)
+   result.b = bam_dup1(r.b)
+diff --git a/src/hts/private/hts_concat.nim b/src/hts/private/hts_concat.nim
+index 11ce709..88c7a65 100644
+--- a/src/hts/private/hts_concat.nim
++++ b/src/hts/private/hts_concat.nim
+@@ -192,7 +192,7 @@ proc hclose*(fp: ptr hFILE): cint {.cdecl, importc: "hclose", dynlib: libname.}
+ ##  @return       number of bytes written (i.e., _length_); negative on error
+ ##
+ 
+-proc bgzf_write*(fp: ptr BGZF; data: pointer; length: csize_t): int64 {.cdecl,
++proc bgzf_write*(fp: ptr BGZF; data: pointer; length: csize_t): int {.cdecl,
+     importc: "bgzf_write", dynlib: libname.}
+ template bgzf_tell*(fp: untyped): untyped =
+   (((fp).block_address shl 16) or ((fp).block_offset and 0x0000FFFF))
+@@ -310,9 +310,9 @@ proc hts_idx_destroy*(idx: ptr hts_idx_t) {.cdecl, importc: "hts_idx_destroy",
+ proc hts_idx_push*(idx: ptr hts_idx_t; tid: cint; beg: int64; `end`: int64;
+                   offset: uint64; is_mapped: cint): cint {.cdecl,
+     importc: "hts_idx_push", dynlib: libname.}
+-proc hts_idx_finish*(idx: ptr hts_idx_t; final_offset: uint64) {.cdecl,
++proc hts_idx_finish*(idx: ptr hts_idx_t; final_offset: uint64): cint {.discardable, cdecl,
+     importc: "hts_idx_finish", dynlib: libname.}
+-proc hts_idx_save*(idx: ptr hts_idx_t; fn: cstring; fmt: cint) {.cdecl,
++proc hts_idx_save*(idx: ptr hts_idx_t; fn: cstring; fmt: cint): cint {.discardable, cdecl,
+     importc: "hts_idx_save", dynlib: libname.}
+ proc hts_idx_load*(fn: cstring; fmt: cint): ptr hts_idx_t {.cdecl,
+     importc: "hts_idx_load", dynlib: libname.}
+@@ -478,7 +478,7 @@ proc bam_cigar2qlen*(n_cigar: cint; cigar: ptr uint32): cint {.cdecl,
+     importc: "bam_cigar2qlen", dynlib: libname.}
+ proc bam_cigar2rlen*(n_cigar: cint; cigar: ptr uint32): cint {.cdecl,
+     importc: "bam_cigar2rlen", dynlib: libname.}
+-proc bam_endpos*(b: ptr bam1_t): int32 {.cdecl, importc: "bam_endpos", dynlib: libname.}
++proc bam_endpos*(b: ptr bam1_t): int64 {.cdecl, importc: "bam_endpos", dynlib: libname.}
+ proc bam_str2flag*(str: cstring): cint {.cdecl, importc: "bam_str2flag",
+                                      dynlib: libname.}
+ ## * returns negative value on error
+@@ -501,7 +501,7 @@ proc sam_index_build3*(fn: cstring; fnidx: cstring; min_shift: cint; nthreads: c
+     cdecl, importc: "sam_index_build3", dynlib: libname.}
+ proc sam_itr_querys*(a1: ptr hts_idx_t; h: ptr bam_hdr_t; region: cstring): ptr hts_itr_t {.
+     cdecl, importc: "sam_itr_querys", dynlib: libname.}
+-proc sam_itr_queryi*(idx: ptr hts_idx_t; tid: cint; beg: cint; `end`: cint): ptr hts_itr_t {.
++proc sam_itr_queryi*(idx: ptr hts_idx_t; tid: cint; beg: int64; `end`: int64): ptr hts_itr_t {.
+     cdecl, importc: "sam_itr_queryi", dynlib: libname.}
+ proc hts_detect_format*(fp: ptr hFILE; fmt: ptr htsFormat): cint {.cdecl,
+     importc: "hts_detect_format", dynlib: libname.}
