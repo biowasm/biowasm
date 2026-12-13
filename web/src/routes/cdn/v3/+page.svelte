@@ -1,7 +1,7 @@
 <script context="module">
 import { goto } from "$app/navigation";
 import { page } from "$app/stores";
-import { Badge, Dropdown, DropdownMenu, DropdownToggle, Input, Table } from "@sveltestrap/sveltestrap";
+import { Badge, Input, Table } from "@sveltestrap/sveltestrap";
 import { getToolURL, getFileSize, formatSize } from "$lib/utils";
 import Sparkline from "$components/Sparkline.svelte";
 
@@ -20,23 +20,28 @@ let sortDirection = "desc";
 $: query = $page.url.searchParams.get("q") || "";
 $: selected = {
 	category: $page.url.searchParams.getAll("category"),
-	language: $page.url.searchParams.getAll("language")
+	language: $page.url.searchParams.getAll("language"),
+	simd: $page.url.searchParams.getAll("simd"),
+	wasi: $page.url.searchParams.getAll("wasi")
 };
-$: simd = $page.url.searchParams.has("simd");
 
 $: listed = data.tools.filter(d => d.listed !== false);
-$: categories = [...new Set(listed.flatMap(t => t.categories || []))].sort();
+// Biggest category first, counted over every listed tool so the order stays put while filtering
+$: categoryCounts = listed.flatMap(t => t.categories || []).reduce((counts, c) => ({ ...counts, [c]: (counts[c] || 0) + 1 }), {});
+$: categories = Object.keys(categoryCounts).sort((a, b) => categoryCounts[b] - categoryCounts[a] || a.localeCompare(b));
 
-// Dropdown filters: options are [value, label]. Several values in one filter match any of them
+// Sidebar filters: options are [value, label]. Several values in one filter match any of them.
+// Filters with the same label share a heading
 $: filters = [
 	{ key: "category", label: "Category", options: categories.map(c => [c, c]), values: t => t.categories || [] },
-	{ key: "language", label: "Language", options: Object.entries(LANGUAGES), values: t => [getLanguage(t)] }
+	{ key: "language", label: "Language", options: Object.entries(LANGUAGES), values: t => [getLanguage(t)] },
+	{ key: "simd", label: "Features", options: [["1", "SIMD build"]], values: t => hasSimd(t) ? ["1"] : [] },
+	{ key: "wasi", label: "Features", options: [["1", "WASI build"]], values: t => hasWasi(t) ? ["1"] : [] }
 ];
 
-// Tools that pass every filter. `skip` leaves one dropdown out, to count what each of its options would match
+// Tools that pass every filter. `skip` leaves one filter out, to count what each of its options would match
 $: matching = skip => listed
 	.filter(t => matchesQuery(t, query))
-	.filter(t => !simd || hasSimd(t))
 	.filter(t => filters.every(f => f === skip || !selected[f.key].length || f.values(t).some(v => selected[f.key].includes(v))));
 
 // Sort tools. Download totals come from the server load, so the default sort by downloads
@@ -62,6 +67,11 @@ $: tools = matching().sort((a, b) => {
 // Aioli picks that variant automatically when the browser supports it.
 function hasSimd(tool) {
 	return (tool.programs || []).some(p => p.endsWith("-simd"));
+}
+
+// A tool has a WASI build if its latest version ships a <program>.wasi.wasm
+function hasWasi(tool) {
+	return getPrograms(tool).some(p => getFileSize(tool.name, tool.versions.at(-1).version, `${p}.wasi.wasm`));
 }
 
 // Only Rust, Go and Nim tools set "language" in biowasm.json
@@ -128,98 +138,95 @@ function sortBy(col) {
 }
 </script>
 
-<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-	<Input
-		type="search"
-		placeholder="Search tools and descriptions"
-		value={query}
-		on:input={evt => setParam("q", evt.target.value)}
-		class="w-auto flex-grow-1" />
-
-	{#each filters as f}
-		{@const nbSelected = selected[f.key].length}
-		{@const pool = matching(f)}
-		<Dropdown autoClose="outside">
-			<DropdownToggle caret outline={!nbSelected} color={nbSelected ? "primary" : "secondary"}>
-				{f.label}{nbSelected ? ` (${nbSelected})` : ""}
-			</DropdownToggle>
-			<DropdownMenu>
-				{#each f.options as [value, label]}
-					<label class="dropdown-item d-flex align-items-center gap-2">
-						<input type="checkbox" class="form-check-input m-0" checked={selected[f.key].includes(value)}
-							on:change={() => toggleParam(f.key, value)} />
-						{label}
-						<span class="text-muted">({pool.filter(t => f.values(t).includes(value)).length})</span>
-					</label>
+<div class="row">
+	<!-- Filters: side by side on phones, a sidebar on wider screens -->
+	<div class="col-md-3 col-xl-2 d-flex flex-wrap gap-4 d-md-block mb-3">
+		{#each [...new Set(filters.map(f => f.label))] as heading}
+			<div class="mb-md-3">
+				<div class="small text-muted mb-1">{heading}</div>
+				{#each filters.filter(f => f.label === heading) as f}
+					{@const pool = matching(f)}
+					{#each f.options as [value, label]}
+						<label class="d-flex align-items-center gap-2 small py-1">
+							<input type="checkbox" class="form-check-input m-0" checked={selected[f.key].includes(value)}
+								on:change={() => toggleParam(f.key, value)} />
+							{label}
+							<span class="text-muted ms-auto">{pool.filter(t => f.values(t).includes(value)).length}</span>
+						</label>
+					{/each}
 				{/each}
-			</DropdownMenu>
-		</Dropdown>
-	{/each}
-
-	<label class="form-check form-switch mb-0" title="Only packages that ship a SIMD-accelerated build">
-		<input type="checkbox" role="switch" class="form-check-input" checked={simd}
-			on:change={() => setParam("simd", simd ? "" : "1")} />
-		<span class="form-check-label">SIMD only</span>
-	</label>
-</div>
-
-{#if query || selected.category.length || selected.language.length || simd}
-	<p class="text-muted small">
-		{tools.length} of {listed.length} packages
-		<button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline"
-			on:click={() => goto($page.url.pathname, { replaceState: true, noScroll: true })}>clear filters</button>
-	</p>
-{/if}
-
-<Table hover responsive>
-	<thead>
-		<tr>
-			<th width="20%" on:click={() => sortBy("name")}>Name</th>
-			<th>Description</th>
-			<th width="10%" class="d-none d-md-table-cell" on:click={() => sortBy("language")}>Language</th>
-			<th width="10%" class="d-none d-md-table-cell">Latest</th>
-			<th width="10%" class="d-none d-md-table-cell" on:click={() => sortBy("size")}>Size</th>
-			<th width="18%" on:click={() => sortBy("downloads")}>Downloads</th>
-		</tr>
-	</thead>
-	<tbody>
-		{#each tools as t}
-			{@const toolURL = getToolURL(t.name, t.versions.at(-1).version)}
-			{@const programs = getPrograms(t)}
-			<tr on:click={evt => {
-				// Support Cmd+Click on table row
-				if(evt.metaKey)
-					window.open(toolURL, '_blank');
-				else
-					goto(toolURL);
-			}}>
-				<td class="text-primary fw-bold">
-					{t.name}
-					{#if programs.length > 1}
-						<span class="text-muted fw-normal" title="{programs.length} programs in this package">({programs.length})</span>
-					{/if}
-					{#if hasSimd(t)}
-						<Badge pill color="success opacity-75" class="ms-1 fw-normal" title="Works with or without SIMD: the faster SIMD build loads automatically if your browser supports it">simd</Badge>
-					{/if}
-				</td>
-				<td>{t.description}</td>
-				<td class="text-nowrap d-none d-md-table-cell">{LANGUAGES[getLanguage(t)]}</td>
-				<td class="d-none d-md-table-cell">{t.versions.at(-1).version}</td>
-				<td class="text-muted text-nowrap d-none d-md-table-cell" title={programs.length > 1 ? "Download size of one program" : ""}>{formatSize(getSize(t))}</td>
-				<td>
-					<div class="d-flex align-items-center justify-content-between gap-2">
-						{getNbDownloads(t).toLocaleString()}
-						{#if data.weekly?.[t.name]}
-							<span class="d-none d-md-block" title="Weekly downloads over the last year">
-								<Sparkline values={data.weekly[t.name]} width={80} />
-							</span>
-						{/if}
-					</div>
-				</td>
-			</tr>
+			</div>
 		{/each}
-	</tbody>
-</Table>
+	</div>
+
+	<div class="col-md-9 col-xl-10">
+		<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+			<Input
+				type="search"
+				placeholder="Search tools and descriptions"
+				value={query}
+				on:input={evt => setParam("q", evt.target.value)}
+				class="w-auto flex-grow-1" />
+
+			<!-- Hidden but still takes up its space, so nothing moves when a filter is picked -->
+			<span class="text-muted small text-nowrap" class:invisible={!query && !filters.some(f => selected[f.key].length)}>
+				{tools.length} of {listed.length} packages
+				<button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline"
+					on:click={() => goto($page.url.pathname, { replaceState: true, noScroll: true })}>clear filters</button>
+			</span>
+		</div>
+
+		<Table hover responsive>
+			<thead>
+				<tr>
+					<th width="20%" on:click={() => sortBy("name")}>Name</th>
+					<th>Description</th>
+					<th width="10%" class="d-none d-md-table-cell" on:click={() => sortBy("language")}>Language</th>
+					<th width="10%" class="d-none d-md-table-cell">Latest</th>
+					<th width="10%" class="d-none d-md-table-cell" on:click={() => sortBy("size")}>Size</th>
+					<th width="18%" on:click={() => sortBy("downloads")}>Downloads</th>
+				</tr>
+			</thead>
+			<tbody>
+				{#each tools as t}
+					{@const toolURL = getToolURL(t.name, t.versions.at(-1).version)}
+					{@const programs = getPrograms(t)}
+					<tr on:click={evt => {
+						// Support Cmd+Click on table row
+						if(evt.metaKey)
+							window.open(toolURL, '_blank');
+						else
+							goto(toolURL);
+					}}>
+						<td class="text-primary fw-bold">
+							{t.name}
+							{#if programs.length > 1}
+								<span class="text-muted fw-normal" title="{programs.length} programs in this package">({programs.length})</span>
+							{/if}
+							{#if hasSimd(t)}
+								<Badge pill color="success opacity-75" class="ms-1 fw-normal" title="Works with or without SIMD: the faster SIMD build loads automatically if your browser supports it">simd</Badge>
+							{/if}
+						</td>
+						<td>{t.description}</td>
+						<td class="text-nowrap d-none d-md-table-cell">{LANGUAGES[getLanguage(t)]}</td>
+						<td class="d-none d-md-table-cell">{t.versions.at(-1).version}</td>
+						<td class="text-muted text-nowrap d-none d-md-table-cell" title={programs.length > 1 ? "Download size of one program" : ""}>{formatSize(getSize(t))}</td>
+						<td>
+							<div class="d-flex align-items-center justify-content-between gap-2">
+								{getNbDownloads(t).toLocaleString()}
+								{#if data.weekly?.[t.name]}
+									<span class="d-none d-md-block" title="Weekly downloads over the last year">
+										<Sparkline values={data.weekly[t.name]} width={80} />
+									</span>
+								{/if}
+							</div>
+						</td>
+					</tr>
+				{/each}
+			</tbody>
+		</Table>
+	</div>
+</div>
 
 <style>
 	td { cursor: pointer; }
