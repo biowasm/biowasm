@@ -183,7 +183,7 @@ expect tools/libarchive/wasi/examples/v3.7.2.sh \
 	"Two sequences for testing." \
 	$'>seq2\nTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTGGGGGGGGGGGGGGGGGGGGGGGGGGGG'
 
-expect tools/modbam2bed/wasi/examples/v0.9.5.sh \
+expect tools/modbam2bed/wasi/examples/v0.10.0.sh \
 	$'ecoli1\t2576\t2577\t5mC\t500\t+\t2576\t2577\t0,0,0\t2\t100.00\t0\t1\t0\t0\t0' \
 	$'ecoli1\t2606\t2607\t5mC\t1000\t+\t2606\t2607\t0,0,0\t2\t50.00\t1\t1\t0\t0\t0'
 
@@ -197,9 +197,10 @@ expect tools/tree/wasi/examples/2.0.4.sh \
 	"2 directories, 3 files" \
 	'{"type":"file","name":"main.c","size":25}'
 
-expect tools/ViralConsensus/wasi/examples/1.0.0.sh \
+expect tools/ViralConsensus/wasi/examples/1.0.5.sh \
 	"CCGTAATGCCTTTCCCTAACAGAGTTTTTCGAACTCGTGCTGTCGAGCGACGGAATTAGATCAGTTAAATGGCAGAAAACTGGCAGGGCTTTTAGTCGTGGGATGATCAGTGGGTAAAGG" \
-	$'0\t0\t4\t0\t0\t0\t4'
+	$'0\t0\t4\t0\t0\t0\t4' \
+	$'0\t0\t3\t0\t0\t0\t3'
 
 expect tools/ASTER/wasi/examples/v1.23.sh \
 	"((B:0,(C:0,(E:0,D:0)0.973118:0)0.973118:0):0,A:0);" \

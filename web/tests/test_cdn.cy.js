@@ -101,6 +101,7 @@ const EXPECTED_OUTPUTS = {
 		`ds:Z::14-cc:1*ct:2+atc:9*ag:12*tc:1*ac:7*tc:4-t:1*ag:48*ag:2*ag:21*tc*tc:8-[t]:2*ag:5*tc:2*ag:4*ct*ac*ct:2*tc*ct:2*ag:4*ag:17*ga:2*ag*tc:9*ag:5*tc:23*ag:11*ta:1*ag*ct:21*tc:10*tc:21*tc:30*ag:7*ct:6*ag*ga*ct:7*ag:13+[t]:2*at*ct*ct*ct*ct:19*ct:1*ct:12*ag:6*ct*ca:2*tc:1*ga:1*ct:8*ga:19*ct:24*ag:42*ct:1*ct:1`
 	],
 	"tools/modbam2bed/examples/v0.9.5.html": [`ecoli1\t100904\t100905\t5mC\t1000\t+\t100904\t100905\t0,0,0\t1\t0.00`],
+	"tools/modbam2bed/examples/v0.10.0.html": [`ecoli1\t100904\t100905\t5mC\t1000\t+\t100904\t100905\t0,0,0\t1\t0.00`],
 	"tools/mosdepth/examples/v0.3.15.html": [
 		`chrom\tlength\tbases\tmean\tmin\tmax\nMT\t16569\t80\t0.00\t0\t1\ntotal\t16569\t80\t0.00\t0\t1`,
 		`MT\t0\t80\t1\nMT\t80\t16569\t0`,
@@ -158,6 +159,10 @@ const EXPECTED_OUTPUTS = {
 	"tools/ViralConsensus/examples/0.0.4.html": ["AAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTC"],
 	"tools/ViralConsensus/examples/0.0.5.html": ["AAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTC"],
 	"tools/ViralConsensus/examples/1.0.0.html": ["AAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTC"],
+	"tools/ViralConsensus/examples/1.0.5.html": [
+		"AAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTC",
+		`Pos\tA\tC\tG\tT\t-\tTotal\n3\t5\t0\t0\t0\t0\t5\n4\t5\t0\t0\t0\t0\t5\n5\t5\t0\t0\t0\t0\t5\n6\t0\t0\t5\t0\t0\t5\n7\t0\t0\t5\t0\t0\t5`
+	],
 	"tools/vcfanno/examples/v0.3.10.html": [
 		`1	30548	T	G	AC_AFR=0;AC_AMR=0;AC_EAS=0;fitcons_mean=0.074636\n1	69081	G	C	AC_AFR=0;AC_AMR=0;AC_EAS=0;fitcons_mean=0.061011\n1	69270	A	G	AC_AFR=166;AC_AMR=48;AC_EAS=114;fitcons_mean=0.487112\n1	69511	A	G	AC_AFR=4392;AC_AMR=6155;AC_EAS=8379;fitcons_mean=0.487112\n1	69897	T	C	AC_AFR=90;AC_AMR=28;AC_EAS=62;fitcons_mean=0.487112\n1	98683	G	A	AC_AFR=0;AC_AMR=0;AC_EAS=0;fitcons_mean=0.061011`
 	],

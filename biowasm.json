@@ -566,6 +566,11 @@
 					"version": "0.9.5",
 					"branch": "v0.9.5",
 					"dependencies": [{ "name": "htslib", "version": "1.17" }]
+				},
+				{
+					"version": "0.10.0",
+					"branch": "v0.10.0",
+					"dependencies": [{ "name": "htslib", "version": "1.25" }]
 				}
 			]
 		},
@@ -844,6 +849,11 @@
 					"version": "1.0.0",
 					"branch": "1.0.0",
 					"dependencies": [{ "name": "htslib", "version": "1.17" }]
+				},
+				{
+					"version": "1.0.5",
+					"branch": "1.0.5",
+					"dependencies": [{ "name": "htslib", "version": "1.25" }]
 				}
 			]
 		},
