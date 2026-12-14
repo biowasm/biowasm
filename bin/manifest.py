@@ -67,7 +67,7 @@ def generate_manifests():
 
 	# Update the MANIFEST where needed
 	to_upload = []
-	for path, hash in hashes.items():
+	for path, hash in sorted(hashes.items()):
 		SIZES[path] = os.path.getsize(DIR_BUILD / path)
 
 		# Prepare the KV pair for Cloudflare Workers KV
@@ -75,14 +75,17 @@ def generate_manifests():
 		kv_value, kv_base64 = get_file_contents(str(DIR_BUILD / path))
 
 		# If adding new file, or hash of a file has changed, update the manifest
-		if path not in MANIFEST or MANIFEST[path] != kv_key:
-			print(f"Adding {path} to list of KVs to upload...")
+		status = "new" if path not in MANIFEST else "changed" if MANIFEST[path] != kv_key else "same"
+		print(f"{status:<8}{SIZES[path]:>12,}  {path}")
+		if status != "same":
 			MANIFEST[path] = kv_key
 			to_upload.append({
 				"key": kv_key,
 				"value": kv_value,
 				"base64": kv_base64
 			})
+
+	print(f"{len(to_upload)} of {len(hashes)} built files to upload")
 
 	# Save manifest JSON files
 	for path in DIR_BUILD.glob("cf_kv_upload.*.json"):
