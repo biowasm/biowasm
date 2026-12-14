@@ -101,8 +101,10 @@ function getRepo(tool, version) {
 
 <!-- Link to the exact tag or commit this version was built from -->
 {#if repo}
-	<Button outline color="primary" size="sm" href={repo.href} target="_blank" rel="noopener noreferrer">
-		<Icon name={repo.icon} /> Open in {repo.host}
+	<!-- Icon only on phones, to leave the row to the breadcrumb -->
+	<Button outline color="primary" size="sm" class="flex-shrink-0 text-nowrap ms-2" href={repo.href} target="_blank" rel="noopener noreferrer"
+		title="Open in {repo.host}" aria-label="Open in {repo.host}">
+		<Icon name={repo.icon} /> <span class="d-none d-sm-inline">Open in {repo.host}</span>
 	</Button>
 {/if}
 </div>

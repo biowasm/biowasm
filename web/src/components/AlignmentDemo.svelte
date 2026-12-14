@@ -195,7 +195,7 @@ function handleKeydown(evt) {
 			<Icon name="lightning-charge-fill" class="text-warning" />
 			<span class="d-none d-sm-inline">Live demo:</span><span class="d-sm-none">Demo:</span> <code>minimap2</code> <span class="d-none d-sm-inline">in your browser</span>
 			{#if simd}
-				<span class="badge text-bg-success fw-normal ms-1" title="Your browser supports WebAssembly SIMD, so this runs the vectorized build of minimap2">SIMD enabled</span>
+				<span class="badge text-bg-success fw-normal ms-1" title="Your browser supports WebAssembly SIMD, so this runs the vectorized build of minimap2">SIMD<span class="d-none d-sm-inline"> enabled</span></span>
 			{/if}
 		</span>
 		<div class="d-flex gap-1 flex-shrink-0">
@@ -348,14 +348,19 @@ textarea.reads {
 }
 
 .pane {
-	flex: 1 1 0;
 	min-width: 0;
 	height: 160px;
+}
+
+/* Stacked on phones, where each read wraps onto two lines */
+.input {
+	height: 200px;
 }
 
 /* Side by side from here up: just tall enough for the label and the four reads */
 @media (min-width: 576px) {
 	.pane {
+		flex: 1 1 0;
 		height: auto;
 		min-height: 200px;
 	}

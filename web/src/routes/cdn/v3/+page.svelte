@@ -1,7 +1,7 @@
 <script context="module">
 import { goto } from "$app/navigation";
 import { page } from "$app/stores";
-import { Badge, Input, Table } from "@sveltestrap/sveltestrap";
+import { Badge, Icon, Input, Table } from "@sveltestrap/sveltestrap";
 import { getToolURL, getFileSize, formatSize } from "$lib/utils";
 import Sparkline from "$components/Sparkline.svelte";
 
@@ -15,6 +15,7 @@ export let data = { tools: [], downloads: {}, weekly: {} };
 // State
 let sortColumn = "downloads";
 let sortDirection = "desc";
+let showFilters = false;  // phones only: wider screens always show them
 
 // Filters live in the URL so a filtered view can be linked to
 $: query = $page.url.searchParams.get("q") || "";
@@ -38,6 +39,8 @@ $: filters = [
 	{ key: "simd", label: "Features", options: [["1", "SIMD build"]], values: t => hasSimd(t) ? ["1"] : [] },
 	{ key: "wasi", label: "Features", options: [["1", "WASI build"]], values: t => hasWasi(t) ? ["1"] : [] }
 ];
+
+$: nbSelected = filters.reduce((n, f) => n + selected[f.key].length, 0);
 
 // Tools that pass every filter. `skip` leaves one filter out, to count what each of its options would match
 $: matching = skip => listed
@@ -138,11 +141,30 @@ function sortBy(col) {
 }
 </script>
 
-<div class="row">
-	<!-- Filters: side by side on phones, a sidebar on wider screens -->
-	<div class="col-md-3 col-xl-2 d-flex flex-wrap gap-4 d-md-block mb-3">
+<div class="layout">
+	<div class="search d-flex gap-2 mb-3">
+		<Input
+			type="search"
+			placeholder="Search tools and descriptions"
+			value={query}
+			on:input={evt => setParam("q", evt.target.value)}
+			class="w-auto flex-grow-1" />
+
+		<button type="button" class="btn btn-outline-secondary d-md-none" class:active={showFilters} aria-expanded={showFilters}
+			on:click={() => (showFilters = !showFilters)}>
+			<Icon name="funnel" /> Filters{nbSelected ? ` (${nbSelected})` : ""}
+		</button>
+	</div>
+
+	<span class="count text-muted small text-nowrap mb-3" class:inactive={!query && !nbSelected}>
+		{tools.length} of {listed.length} packages
+		<button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline"
+			on:click={() => goto($page.url.pathname, { replaceState: true, noScroll: true })}>clear filters</button>
+	</span>
+
+	<div class="filters d-md-block" class:d-none={!showFilters}>
 		{#each [...new Set(filters.map(f => f.label))] as heading}
-			<div class="mb-md-3">
+			<div class="mb-3">
 				<div class="small text-muted mb-1">{heading}</div>
 				{#each filters.filter(f => f.label === heading) as f}
 					{@const pool = matching(f)}
@@ -159,28 +181,12 @@ function sortBy(col) {
 		{/each}
 	</div>
 
-	<div class="col-md-9 col-xl-10">
-		<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-			<Input
-				type="search"
-				placeholder="Search tools and descriptions"
-				value={query}
-				on:input={evt => setParam("q", evt.target.value)}
-				class="w-auto flex-grow-1" />
-
-			<!-- Hidden but still takes up its space, so nothing moves when a filter is picked -->
-			<span class="text-muted small text-nowrap" class:invisible={!query && !filters.some(f => selected[f.key].length)}>
-				{tools.length} of {listed.length} packages
-				<button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline"
-					on:click={() => goto($page.url.pathname, { replaceState: true, noScroll: true })}>clear filters</button>
-			</span>
-		</div>
-
+	<div class="results">
 		<Table hover responsive>
 			<thead>
 				<tr>
-					<th width="20%" on:click={() => sortBy("name")}>Name</th>
-					<th>Description</th>
+					<th class="name" on:click={() => sortBy("name")}>Name</th>
+					<th class="d-none d-sm-table-cell">Description</th>
 					<th width="10%" class="d-none d-md-table-cell" on:click={() => sortBy("language")}>Language</th>
 					<th width="10%" class="d-none d-md-table-cell">Latest</th>
 					<th width="10%" class="d-none d-md-table-cell" on:click={() => sortBy("size")}>Size</th>
@@ -206,8 +212,10 @@ function sortBy(col) {
 							{#if hasSimd(t)}
 								<Badge pill color="success opacity-75" class="ms-1 fw-normal" title="Works with or without SIMD: the faster SIMD build loads automatically if your browser supports it">simd</Badge>
 							{/if}
+							<!-- Phones have no room for a description column, so it goes under the name -->
+							<div class="d-sm-none small fw-normal text-body-secondary">{t.description}</div>
 						</td>
-						<td>{t.description}</td>
+						<td class="d-none d-sm-table-cell">{t.description}</td>
 						<td class="text-nowrap d-none d-md-table-cell">{LANGUAGES[getLanguage(t)]}</td>
 						<td class="d-none d-md-table-cell">{t.versions.at(-1).version}</td>
 						<td class="text-muted text-nowrap d-none d-md-table-cell" title={programs.length > 1 ? "Download size of one program" : ""}>{formatSize(getSize(t))}</td>
@@ -230,4 +238,36 @@ function sortBy(col) {
 
 <style>
 	td { cursor: pointer; }
+
+	/* Not on phones, where the name column also holds the description and takes what's left */
+	@media (min-width: 576px) {
+		th.name { width: 20%; }
+	}
+
+	/* Phones: search, then the filters once opened (in two columns), then the count and the table */
+	.layout {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: "search" "filters" "count" "results";
+	}
+	.search { grid-area: search; }
+	.filters { grid-area: filters; columns: 2; column-gap: 2rem; }
+	.filters > div { break-inside: avoid; }
+	.count { grid-area: count; }
+	.count.inactive { display: none; }
+	.results { grid-area: results; }
+
+	/* Wider screens: the filters are a sidebar next to the search and the table */
+	@media (min-width: 768px) {
+		.layout {
+			grid-template-columns: 11rem minmax(0, 1fr) auto;
+			grid-template-rows: auto 1fr;
+			grid-template-areas: "filters search count" "filters results results";
+			column-gap: 2rem;
+		}
+		.filters { columns: auto; }
+		.count { align-self: center; }
+		/* Hidden but still takes up its space, so the search box keeps its width when a filter is picked */
+		.count.inactive { display: inline; visibility: hidden; }
+	}
 </style>

@@ -63,12 +63,13 @@ const USERS = [
 					</a>
 				{/each}
 			</div>
+			<!-- No arrows on phones, so both buttons fit on one line -->
 			<div class="d-flex flex-wrap gap-2">
 				<a href="/documentation" class="btn btn-primary" type="button">
-					Get Started <Icon name="arrow-right" />
+					Get Started <Icon name="arrow-right" class="d-none d-sm-inline" />
 				</a>
 				<a href={CONFIG.url} class="btn btn-outline-primary" type="button">
-					Browse packages ({NB_PACKAGES}) <Icon name="arrow-right" />
+					Browse packages ({NB_PACKAGES}) <Icon name="arrow-right" class="d-none d-sm-inline" />
 				</a>
 			</div>
 		</div>
@@ -84,9 +85,9 @@ const USERS = [
 	<div class="d-flex flex-wrap align-items-center justify-content-center gap-2 gap-md-3">
 		{#each USERS as app}
 			<a class="app position-relative px-3 py-2 rounded-3 text-reset text-decoration-none" href={app.url}>
-				<span class="app-logo d-flex align-items-center gap-1">
+				<span class="app-logo d-flex align-items-center gap-1" class:dim={app.dim}>
 					{#if app.logo}
-						<img src={app.logo} alt={app.label ? "" : app.name} class:dim={app.dim} class:icon-img={app.label} style:height={app.size && `${2 * app.size}rem`} />
+						<img src={app.logo} alt={app.label ? "" : app.name} class:icon-img={app.label} style:height={app.size && `${2 * app.size}rem`} />
 					{/if}
 					{#if app.icon}
 						<Icon name={app.icon} class="fs-5" />
@@ -217,8 +218,9 @@ const USERS = [
 .app-logo img.icon-img {
 	height: 1.5rem;
 }
-.app:not(:hover) .app-logo img.dim {
-	filter: brightness(0.45);
+/* On the wrapper, since iOS Safari doesn't paint an image whose own filter sits inside a filtered parent */
+.app-logo.dim {
+	filter: brightness(0.45) grayscale(1);
 }
 /* Custom tooltip, since the native `title` one only shows up after a delay */
 .app-tip {

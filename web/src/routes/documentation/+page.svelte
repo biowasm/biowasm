@@ -347,6 +347,8 @@ $: activeHash = $page.url.hash || NAV[0].href;
 @media (max-width: 767.98px) {
 	.docs-layout {
 		flex-direction: column;
+		/* flex-start would size the content to its longest code line, wider than the screen */
+		align-items: stretch;
 		gap: 1rem;
 	}
 
