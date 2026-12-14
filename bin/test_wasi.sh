@@ -255,7 +255,8 @@ expect tools/somalier/wasi/examples/v0.3.7.sh \
 	$'sibling\tunrelated\t-0.261\t44\t162\t0.000\t135'
 
 expect tools/strling/wasi/examples/v0.6.0.sh \
-	$'chr1\t3000\t3060\tAGC\t0.00\t129.28\t29\t7\t16\t44.14\tnan\t6\t2\t0\t32.0\t1530' \
+	$'chr1\t3000\t3060\tAGC\t0.00\t129.28\t29\t7\t16\t44.14\t' \
+	$'nan\t6\t2\t0\t32.0\t1530' \
 	$'chr1\t3000\t3060\tAGC\t\t2380\t3348\t3000\t6\t2\t37\t32'
 
 expect tools/tn93/wasi/examples/v.1.0.11.sh \
