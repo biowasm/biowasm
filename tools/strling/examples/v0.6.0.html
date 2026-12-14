@@ -1,0 +1,21 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["strling/0.6.0"]);
+
+// Reads from a sample with a CAG repeat expansion, aligned to a 6kb reference
+const bam = "/strling/sample.bam";
+const ref = "/strling/ref.fa";
+
+// Extract the reads that are mostly repeats, then call expansions from them
+await CLI.exec(`strling extract -f ${ref} ${bam} sample.bin`);
+await CLI.exec(`strling call -f ${ref} -o sample ${bam} sample.bin`);
+
+document.getElementById("genotype").innerHTML = await CLI.cat("sample-genotype.txt");
+document.getElementById("bounds").innerHTML = await CLI.cat("sample-bounds.txt");
+</script>
+
+<h4>Repeat sizes, relative to the reference (<code>sample-genotype.txt</code>):</h4>
+<pre id="genotype">Loading...</pre>
+
+<h4>Repeat locations (<code>sample-bounds.txt</code>):</h4>
+<pre id="bounds">Loading...</pre>

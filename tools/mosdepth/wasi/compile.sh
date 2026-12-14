@@ -3,7 +3,7 @@ set -e
 
 # Same patches as the browser build
 git apply ../patches/$BRANCH.patch
-git -C ../hts-nim apply ../patches/hts-nim-v0.3.32.patch
+git -C ../hts-nim apply ../../../bin/hts-nim-v0.3.32.patch
 
 EM_NIM
 nimble install -y docopt@0.7.1

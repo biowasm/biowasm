@@ -706,6 +706,20 @@
 			]
 		},
 		{
+			"name": "seqfu",
+			"url": "https://github.com/telatin/seqfu2.git",
+			"programs": ["seqfu"],
+			"description": "Toolkit to view, convert, check and summarize FASTA/FASTQ files",
+			"language": "nim",
+			"categories": ["formats", "utilities"],
+			"versions": [
+				{
+					"version": "1.29.0",
+					"branch": "v1.29.0"
+				}
+			]
+		},
+		{
 			"name": "seqkit",
 			"url": "https://github.com/shenwei356/seqkit.git",
 			"programs": ["seqkit"],
@@ -741,6 +755,43 @@
 			]
 		},
 		{
+			"name": "slivar",
+			"url": "https://github.com/brentp/slivar.git",
+			"sources": [{ "path": "hts-nim", "url": "https://github.com/brentp/hts-nim.git", "branch": "v0.3.32" }],
+			"programs": ["slivar"],
+			"description": "Filter and annotate VCF variants with JavaScript expressions, for trios and families",
+			"language": "nim",
+			"categories": ["variants", "annotation"],
+			"versions": [
+				{
+					"version": "0.3.4",
+					"branch": "v0.3.4",
+					"dependencies": [{ "name": "htslib", "version": "1.25" }]
+				}
+			]
+		},
+		{
+			"name": "somalier",
+			"url": "https://github.com/brentp/somalier.git",
+			"sources": [
+				{ "path": "hts-nim", "url": "https://github.com/brentp/hts-nim.git", "branch": "v0.3.32" },
+				{ "path": "slivar", "url": "https://github.com/brentp/slivar.git", "branch": "v0.3.4" },
+				{ "path": "openblas", "url": "https://github.com/OpenMathLib/OpenBLAS.git", "branch": "v0.3.33" }
+			],
+			"programs": ["somalier"],
+			"description": "Sample relatedness, sample-swap and ancestry checks on BAM/CRAM/VCF files",
+			"language": "nim",
+			"categories": ["quality-control", "variants"],
+			"files": ["js", "wasm", "data"],
+			"versions": [
+				{
+					"version": "0.3.7",
+					"branch": "v0.3.7",
+					"dependencies": [{ "name": "htslib", "version": "1.25" }]
+				}
+			]
+		},
+		{
 			"name": "ssw",
 			"url": "https://github.com/mengyao/Complete-Striped-Smith-Waterman-Library.git",
 			"programs": ["ssw", "ssw-simd"],
@@ -750,6 +801,23 @@
 				{
 					"version": "1.2.4",
 					"branch": "ad452ea8b3fff0d8abe085d2ccb20e866260721c"
+				}
+			]
+		},
+		{
+			"name": "strling",
+			"url": "https://github.com/quinlan-lab/STRling.git",
+			"sources": [{ "path": "hts-nim", "url": "https://github.com/brentp/hts-nim.git", "branch": "v0.3.32" }],
+			"programs": ["strling"],
+			"description": "Detect short tandem repeat expansions from BAM/CRAM files",
+			"language": "nim",
+			"categories": ["variants"],
+			"files": ["js", "wasm", "data"],
+			"versions": [
+				{
+					"version": "0.6.0",
+					"branch": "v0.6.0",
+					"dependencies": [{ "name": "htslib", "version": "1.25" }]
 				}
 			]
 		},

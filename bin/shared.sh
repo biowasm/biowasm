@@ -104,10 +104,13 @@ function EM_NIM() {
 		curl -sSfL "https://nim-lang.org/download/nim-$version-linux_$(dpkg --print-architecture | sed s/amd64/x64/).tar.xz" | tar -xJ -C "$HOME/.nim" --strip-components=1
 	fi
 	export PATH="$HOME/.nim/bin:$PATH"
+	# nimble installs into the tool's own folder, and Nim looks there: with one folder for all,
+	# a tool would build with whatever versions of its packages the tools before it left there
+	export NIMBLE_DIR="$PWD/nimble"
 }
 # ORC because Nim's refc memory manager scans the C stack, which misses WebAssembly locals and
-# frees live objects. main() comes from bin/nim-main.c because Nim's own can only run once
-EM_NIM_FLAGS="--cpu:wasm32 --os:linux -d:emscripten --threads:off --mm:orc --noMain --passL:$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/nim-main.c"
+# frees live objects. main() comes from bin/nim-main.c, with nim_run.nim, because Nim's own can only run once
+EM_NIM_FLAGS="--cpu:wasm32 --os:linux -d:emscripten --threads:off --mm:orc --noMain --passL:$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/nim-main.c --import:$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/nim_run.nim"
 
 WASI_CONFIGURE_FLAGS="--host=wasm32-wasi"
 WASI_CMAKE_FLAGS="-DCMAKE_TOOLCHAIN_FILE=/opt/wasi-sdk/share/cmake/wasi-sdk-p1.cmake"
@@ -130,8 +133,10 @@ function WASI_RUST() {
 }
 
 # Nim tools: like EM_NIM_FLAGS, for wasi-sdk (EM_NIM installs Nim for both). Nim's own allocator
-# expects page-aligned memory from mmap, which WASI only emulates, so it uses malloc instead
-WASI_NIM_FLAGS="--cpu:wasm32 --os:linux --threads:off --mm:orc -d:useMalloc --cc:clang --clang.exe:wasm32-wasip1-clang --clang.linkerexe:wasm32-wasip1-clang"
+# expects page-aligned memory from mmap, which WASI only emulates, so it uses malloc instead.
+# WASI has no CPU-time clock, so cpuTime() reads the monotonic one. It has no system calls or
+# /dev/urandom either, so random bytes come from syscall() in wasi-extras.c
+WASI_NIM_FLAGS="--cpu:wasm32 --os:linux --threads:off --mm:orc -d:useMalloc --cc:clang --clang.exe:wasm32-wasip1-clang --clang.linkerexe:wasm32-wasip1-clang --passC:-DCLOCK_THREAD_CPUTIME_ID=CLOCK_MONOTONIC --passC:-DSYS_getrandom=0 -u:nimNoGetRandom"
 
 # Functions that wasi-sdk's libc lacks or that always fail there (mkstemp, popen, getuid, umask...)
 WASI_EXTRAS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/wasi-extras.c"

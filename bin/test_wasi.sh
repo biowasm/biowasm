@@ -239,6 +239,25 @@ expect tools/muscle/wasi/examples/5.1.0.sh \
 	$'>1aab_\nGK---GDPKKPRGKMSSYAFFVQTSREEHKKKHPDASVNFSEFSKKCSERWKTMSAKEKGKFEDMAKADKARYEREMKTY\n----------IPPKGE' \
 	$'>2lef_A\nM--------HIKKPLNAFMLYMKEMRANVVAESTL--KESAAINQILGRRWHALSREEQAKYYELARKERQLHMQLYPGW\nSARDNYGKKKKRKREK'
 
+expect tools/seqfu/wasi/examples/v1.29.0.sh \
+	$'reads.fq\t3\t59\t19.67\t19\t19\t12\t21.85\t12\t28' \
+	$'@read2\nAAATTTGGGCCC\n+\n##IIIIIIIIII' \
+	$'@read1 \nACGTACGTACGTTTGACCA\n+\nIIIIIIIIIIIIIIIIIII'
+
+expect tools/slivar/wasi/examples/v0.3.4.sh \
+	$'chr1\t1000\t.\tA\tG\t50\tPASS\tdenovo=kid\tGT:AD:GQ\t0/1:15,14:99\t0/0:30,0:99\t0/0:28,0:99' \
+	$'chr1\t3000\t.\tG\tA\t50\tPASS\trecessive=kid\tGT:AD:GQ\t1/1:0,27:81\t0/1:13,13:99\t0/1:17,12:99' \
+	$'sample\tdenovo\trecessive\nkid\t1\t1'
+
+expect tools/somalier/wasi/examples/v0.3.7.sh \
+	$'child\tfather\t0.500\t0\t255\t0.901\t132' \
+	$'father\tmother\t0.014\t30\t210\t0.096\t149' \
+	$'sibling\tunrelated\t-0.261\t44\t162\t0.000\t135'
+
+expect tools/strling/wasi/examples/v0.6.0.sh \
+	$'chr1\t3000\t3060\tAGC\t0.00\t129.28\t29\t7\t16\t44.14\tnan\t6\t2\t0\t32.0\t1530' \
+	$'chr1\t3000\t3060\tAGC\t\t2380\t3348\t3000\t6\t2\t37\t32'
+
 expect tools/tn93/wasi/examples/v.1.0.11.sh \
 	'"Links found" : 2' \
 	"seq1,seq2,0.0171574" \

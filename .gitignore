@@ -20,6 +20,11 @@ tools/hmmer/easel/
 tools/hmmer/simde/
 tools/minibwa/simde/
 tools/mosdepth/hts-nim/
+tools/slivar/hts-nim/
+tools/somalier/hts-nim/
+tools/somalier/openblas/
+tools/somalier/slivar/
+tools/strling/hts-nim/
 tools/minimap2/simde/
 
 # Copies of the examples that the tests rewrite to point at stg or at build/

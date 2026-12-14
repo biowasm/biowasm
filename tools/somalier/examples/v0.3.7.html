@@ -1,0 +1,17 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["somalier/0.3.7"]);
+
+// Genotypes of 5 samples at 398 sites: two parents, their two children, and an unrelated person
+const vcf = "/somalier/family.vcf.gz";
+const sites = "/somalier/sites.vcf";
+
+// Extract each sample's genotypes at the sites, then compare every pair of samples
+await CLI.exec(`somalier extract -d extracted -s ${sites} -f /somalier/ref.fa ${vcf}`);
+await CLI.exec(`somalier relate -s ${sites} -o family extracted/*.somalier`);
+
+document.getElementById("pairs").innerHTML = await CLI.cat("family.pairs.tsv");
+</script>
+
+<h4>Relatedness of each pair of samples (<code>family.pairs.tsv</code>):</h4>
+<pre id="pairs">Loading...</pre>

@@ -1,5 +1,5 @@
 diff --git a/src/hts/bam.nim b/src/hts/bam.nim
-index e85f635..2bcd3dc 100644
+index e85f635..38d5824 100644
 --- a/src/hts/bam.nim
 +++ b/src/hts/bam.nim
 @@ -183,7 +183,7 @@ proc start*(r: Record): int64 {.inline.} =
@@ -20,6 +20,15 @@ index e85f635..2bcd3dc 100644
    ## `copy` makes a copy of the record.
    new(result, finalize_record)
    result.b = bam_dup1(r.b)
+@@ -383,7 +383,7 @@ proc open*(bam: var Bam, path: cstring, threads: int=0, mode:string="r", fai: cs
+       stderr.write_line "[hts-nim] could not load '" & $fai & "' as fasta index. " & $strerror(errno)
+       return false
+ 
+-  if mode[0] == 'r' and 0 != threads and 0 != hts_set_threads(hts, cint(threads)):
++  if not defined(wasm32) and mode[0] == 'r' and 0 != threads and 0 != hts_set_threads(hts, cint(threads)):
+       raise newException(ValueError, "error setting number of threads")
+ 
+   if mode[0] == 'r' and hts_check_EOF(hts) < 1:
 diff --git a/src/hts/private/hts_concat.nim b/src/hts/private/hts_concat.nim
 index 11ce709..88c7a65 100644
 --- a/src/hts/private/hts_concat.nim
@@ -63,3 +72,47 @@ index 11ce709..88c7a65 100644
      cdecl, importc: "sam_itr_queryi", dynlib: libname.}
  proc hts_detect_format*(fp: ptr hFILE; fmt: ptr htsFormat): cint {.cdecl,
      importc: "hts_detect_format", dynlib: libname.}
+diff --git a/src/hts/vcf.nim b/src/hts/vcf.nim
+index 2daa198..1e674c4 100644
+--- a/src/hts/vcf.nim
++++ b/src/hts/vcf.nim
+@@ -222,7 +222,7 @@ proc open*(v:var VCF, fname:string, mode:string="r", samples:seq[string]=empty_s
+     if fname.endswith(".gz"): vmode &= "z"
+     elif fname.endswith(".bcf"): vmode &= "b"
+ 
+-  v.hts = hts_open(fname.cstring, vmode.cstring)
++  v.hts = hts_open((if fname == "/dev/stdout": "-" else: fname).cstring, vmode.cstring)
+   v.fname = fname
+   if v.hts == nil:
+     stderr.write_line "hts-nim/vcf: error opening file:" & fname & ". " & $strerror(errno)
+@@ -230,7 +230,7 @@ proc open*(v:var VCF, fname:string, mode:string="r", samples:seq[string]=empty_s
+ 
+   if mode[0] == 'w': return true
+ 
+-  if mode[0] == 'r' and 0 != threads and 0 != hts_set_threads(v.hts, cint(threads)):
++  if not defined(wasm32) and mode[0] == 'r' and 0 != threads and 0 != hts_set_threads(v.hts, cint(threads)):
+     raise newException(ValueError, "error setting number of threads")
+ 
+ 
+@@ -276,8 +276,8 @@ proc toSeq[T](data: var seq[T], p:pointer, n:int) {.inline.} =
+ proc bcf_hdr_id2type(hdr:ptr bcf_hdr_t, htype:int, int_id:int): int {.inline.}=
+   # translation of htslib macro.
+   var d = cast[CPtr[bcf_idpair_t]](hdr.id[0])
+-  var v = d[int_id.cint].val.info[htype].int
+-  return (v shr 4) and 0xf
++  var v = d[int_id.cint].val.info[htype]
++  return int((v shr 4) and 0xf)
+ 
+ proc delete*(f:FORMAT, key:string): Status {.inline.} =
+   ## delete the value from the FORMAT field for all samples
+@@ -419,8 +419,8 @@ proc has_flag*(i:INFO, key:string): bool {.inline.} =
+ proc bcf_hdr_id2number(hdr:ptr bcf_hdr_t, htype:int, int_id:int): int {.inline.}=
+   # translation of htslib macro.
+   var d = cast[CPtr[bcf_idpair_t]](hdr.id[0])
+-  var v = d[int_id.cint].val.info[htype].int
+-  return (v shr 12)
++  var v = d[int_id.cint].val.info[htype]
++  return int(v shr 12)
+ 
+ proc delete*(i:INFO, key:string): Status {.inline.} =
+   ## delete the value from the INFO field

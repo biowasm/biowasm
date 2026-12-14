@@ -1,0 +1,43 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["slivar/0.3.4"]);
+
+// Variants called in a child and both parents, and the pedigree that says who is who
+await CLI.mount([{
+	name: "trio.vcf",
+	data: `##fileformat=VCFv4.2
+##contig=<ID=chr1,length=10000>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tkid\tmom\tdad
+chr1\t1000\t.\tA\tG\t50\tPASS\t.\tGT:AD:GQ\t0/1:15,14:99\t0/0:30,0:99\t0/0:28,0:99
+chr1\t2000\t.\tC\tT\t50\tPASS\t.\tGT:AD:GQ\t0/1:12,16:99\t0/1:14,15:99\t0/0:31,0:99
+chr1\t3000\t.\tG\tA\t50\tPASS\t.\tGT:AD:GQ\t1/1:0,27:81\t0/1:13,13:99\t0/1:17,12:99
+chr1\t4000\t.\tT\tC\t50\tPASS\t.\tGT:AD:GQ\t0/1:9,2:8\t0/0:25,0:75\t0/0:22,0:66\n`
+}, {
+	name: "trio.ped",
+	data: `fam1\tkid\tdad\tmom\t1\t2
+fam1\tdad\t0\t0\t1\t1
+fam1\tmom\t0\t0\t2\t1\n`
+}]);
+
+// Keep variants that are de novo or recessive in the kid; each expression is JavaScript
+const log = await CLI.exec("slivar", [
+	"expr", "--vcf", "trio.vcf", "--ped", "trio.ped", "--pass-only",
+	"--trio", "denovo:kid.het && mom.hom_ref && dad.hom_ref && kid.GQ > 20",
+	"--trio", "recessive:kid.hom_alt && mom.het && dad.het",
+	"-o", "filtered.vcf"
+]);
+// Skip the VCF header
+const vcf = (await CLI.cat("filtered.vcf")).split("\n").filter(line => !line.startsWith("##")).join("\n");
+
+document.getElementById("vcf").innerHTML = vcf;
+document.getElementById("log").innerHTML = log;
+</script>
+
+<h4>Variants that passed (<code>filtered.vcf</code>):</h4>
+<pre id="vcf">Loading...</pre>
+
+<h4>Log:</h4>
+<pre id="log">Loading...</pre>

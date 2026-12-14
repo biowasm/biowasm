@@ -1,0 +1,28 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["seqfu/1.29.0"]);
+
+// Three reads in FASTQ format
+await CLI.mount({
+	name: "reads.fq",
+	data: "@read1\nACGTACGTACGTTTGACCA\n+\nIIIIIIIIIIIIIIIIIII\n@read2\nGGGCCCAAATTT\n+\nIIIIIIIIII##\n@read3\nTTTTACGTACGTACGTACGTAAAACCCC\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIII\n"
+});
+
+// Summarize read lengths, reverse complement the reads, and find the ones that contain TTGACC
+const stats = await CLI.exec("seqfu stats reads.fq");
+const revcomp = await CLI.exec("seqfu rc reads.fq");
+const matches = await CLI.exec("seqfu grep -o TTGACC reads.fq");
+
+document.getElementById("stats").innerHTML = stats;
+document.getElementById("revcomp").innerHTML = revcomp;
+document.getElementById("matches").innerHTML = matches;
+</script>
+
+<h4>Read length statistics:</h4>
+<pre id="stats">Loading...</pre>
+
+<h4>Reverse complement:</h4>
+<pre id="revcomp">Loading...</pre>
+
+<h4>Reads containing <code>TTGACC</code>:</h4>
+<pre id="matches">Loading...</pre>

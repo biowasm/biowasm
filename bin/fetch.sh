@@ -29,4 +29,7 @@ git -C "$DIR" -c core.preloadIndex=false update-index -q --really-refresh
 git -C "$DIR" fetch --tags --force origin
 git -C "$DIR" checkout --force "$REF"
 git -C "$DIR" clean -xdff
-git -C "$DIR" $REWRITE submodule update --init --recursive --force
+# seqfu2 has a submodule folder but no .gitmodules to say where it comes from, which git rejects
+if [[ -e "$DIR/.gitmodules" ]]; then
+	git -C "$DIR" $REWRITE submodule update --init --recursive --force
+fi

@@ -103,3 +103,13 @@ int sigaction(int signal, const void *action, void *previous) {
 	errno = ENOSYS;
 	return -1;
 }
+
+// WASI has no system calls. Nim asks for random bytes with syscall(SYS_getrandom, buffer, size,
+// flags), where WASI_NIM_FLAGS defines SYS_getrandom as 0; any other call fails
+long syscall(long number, void *buffer, int size, int flags) {
+	if (number != 0 || getentropy(buffer, size) != 0) {
+		errno = ENOSYS;
+		return -1;
+	}
+	return size;
+}
