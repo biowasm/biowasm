@@ -17,13 +17,67 @@ on:
         description: "Versions to compile (comma-separated; 'all' for every version of each tool)"
         required: true
         default: "all"
+      browser:
+        description: "Build browser binaries"
+        type: boolean
+        default: true
       wasi:
         description: "Build WASI binaries"
         type: boolean
         default: false
 
+# Two jobs, so that builds run at the same time: "build" compiles and hands build/ over, and
+# "publish" takes it live, one run at a time
 jobs:
-  deploy:
+  build:
+    if: ${{ github.event.inputs.tools_to_compile != 'none' && (inputs.browser || inputs.wasi) }}
+    strategy:
+      matrix:
+        # One build job per box ticked in the form
+        target: ${{ fromJSON(inputs.browser && inputs.wasi && '["browser", "wasi"]' || inputs.browser && '["browser"]' || '["wasi"]') }}
+    runs-on: ubuntu-latest
+    name: Build ${{ matrix.target }} (${{ github.event.inputs.env }})
+    container:
+      image: emscripten/emsdk:6.0.13
+    steps:
+      - name: Check out biowasm repo (${{ github.event.inputs.env }})
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      # The container runs as root but the checkout is owned by the runner user, so git
+      # refuses to touch it
+      - name: Mark the checkout as safe
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Test Emscripten
+        run: emcc -v
+
+      - name: Compile to WebAssembly (${{ github.event.inputs.env }})
+        run: |
+          apt-get update && apt-get install -yqq autoconf liblzma-dev zlib1g-dev
+          bin/compile.py --tools ${{ github.event.inputs.tools_to_compile }} --env ${{ github.event.inputs.env }} --versions ${{ github.event.inputs.versions }} ${{ matrix.target == 'wasi' && '--wasi' || '' }}
+
+      # Renamed because both builds call their list of files the same, and they share a folder later
+      - name: Name the list of built files after this build
+        run: mv build/manifest*.tmp build/manifest.${{ matrix.target }}.txt
+
+      - name: Hand build/ to the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-${{ matrix.target }}
+          path: build/
+          retention-days: 1
+          overwrite: true
+
+  publish:
+    needs: build
+    # Also when nothing was built, so the website can be deployed on its own
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    # Each run has to start from the manifest the previous one committed, so they wait in line
+    concurrency:
+      group: deploy
+      queue: max
     runs-on: ubuntu-latest
     name: Deploy biowasm v3 (${{ github.event.inputs.env }})
     container:
@@ -42,37 +96,34 @@ jobs:
       - name: Mark the checkout as safe
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - name: Test Emscripten
-        if: ${{ github.event.inputs.tools_to_compile != 'none' }}
-        run: emcc -v
+      - name: Fetch the builds
+        if: ${{ needs.build.result == 'success' }}
+        uses: actions/download-artifact@v8
+        with:
+          pattern: build-*
+          path: build
+          merge-multiple: true
 
-      # ------------------------------------------------------------------------
-      # Compile
-      # ------------------------------------------------------------------------
-      - name: Compile to WebAssembly (${{ github.event.inputs.env }})
-        if: ${{ github.event.inputs.tools_to_compile != 'none' }}
-        run: |
-          apt-get update && apt-get install -yqq autoconf liblzma-dev zlib1g-dev
-          bin/compile.py --tools ${{ github.event.inputs.tools_to_compile }} --env ${{ github.event.inputs.env }} --versions ${{ github.event.inputs.versions }} ${{ github.event.inputs.wasi == 'true' && '--wasi' || '' }}
+      - name: Join the lists of built files
+        if: ${{ needs.build.result == 'success' }}
+        run: cat build/manifest.*.txt > build/manifest${{ github.event.inputs.env == 'stg' && '.stg' || '' }}.tmp
 
       # Turns build/ into the manifest and the `wrangler kv bulk put` payloads. Separate from
       # compile.py because the manifest records what is live in KV, which the deploy decides
       - name: Generate manifest and KV payloads (${{ github.event.inputs.env }})
-        if: ${{ github.event.inputs.tools_to_compile != 'none' }}
+        if: ${{ needs.build.result == 'success' }}
         run: bin/manifest.py --env ${{ github.event.inputs.env }}
 
       # ------------------------------------------------------------------------
       # Deploy to Cloudflare Workers
       # ------------------------------------------------------------------------
-      # Runs even when tools_to_compile is "none", so the website can be deployed on its own
+      # Runs even when nothing was built, so the website can be deployed on its own
       - name: Deploy (${{ github.event.inputs.env }})
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
-          # The compile step above is skipped when tools_to_compile is "none", so don't
-          # rely on the `apt-get update` it runs
           apt-get update && apt-get install -y jq
 
           # Install Node.js
@@ -96,16 +147,16 @@ jobs:
       # ------------------------------------------------------------------------
       # Save changes to manifest (only after successful deploy!)
       # ------------------------------------------------------------------------
-      # The branch can move during a long build, and a push from the old copy is rejected.
+      # The branch can move while this job runs, and a push from the old copy is rejected.
       # The check stops the job if the manifest edits didn't merge cleanly
-      - name: Pick up commits pushed during the build
-        if: ${{ github.event.inputs.tools_to_compile != 'none' }}
+      - name: Pick up commits pushed during the deploy
+        if: ${{ needs.build.result == 'success' }}
         run: |
           git pull --rebase --autostash origin ${{ github.ref_name }}
           git diff --check
 
       - name: Save changes to manifest.json (${{ github.event.inputs.env }})
-        if: ${{ github.event.inputs.tools_to_compile != 'none' }}
+        if: ${{ needs.build.result == 'success' }}
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: Update Biowasm manifest
