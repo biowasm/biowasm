@@ -195,7 +195,7 @@ function handleKeydown(evt) {
 			<Icon name="lightning-charge-fill" class="text-warning" />
 			<span class="d-none d-sm-inline">Live demo:</span><span class="d-sm-none">Demo:</span> <code>minimap2</code> <span class="d-none d-sm-inline">in your browser</span>
 			{#if simd}
-				<span class="badge text-bg-success fw-normal ms-1" title="Your browser supports WebAssembly SIMD, so this runs the vectorized build of minimap2">SIMD<span class="d-none d-sm-inline"> enabled</span></span>
+				<span class="badge text-bg-success fw-normal ms-1" title="Your browser supports WebAssembly SIMD, so this runs the vectorized build of minimap2">SIMD <span class="d-none d-sm-inline">enabled</span></span>
 			{/if}
 		</span>
 		<div class="d-flex gap-1 flex-shrink-0">

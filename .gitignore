@@ -30,3 +30,6 @@ tools/minimap2/simde/
 # Copies of the examples that the tests rewrite to point at stg or at build/
 *.stg.html
 *.local.html
+
+# Download stats pulled from stg/prd for local development (see web/src/lib/server/stats.js)
+web/stats.local.json

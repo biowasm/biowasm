@@ -8,7 +8,7 @@ export async function load({ platform }) {
 	const weekly = {};
 	for(const tool in summary) {
 		downloads[tool] = summary[tool].total;
-		weekly[tool] = summary[tool].weekly;
+		weekly[tool] = summary[tool].weekly.slice(-10);
 	}
 
 	return { downloads, weekly };
