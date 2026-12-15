@@ -19,10 +19,11 @@ async function cron(env) {
 		for(let version of tool.versions) {
 			stats[tool.name][version.version] = {};
 
-			// Loop through each program
-			for(let program of tool.programs) {
+			// Loop through each program: downloads in the browser are counted on its .js file, and
+			// downloads for the command line on its .wasi.wasm file, which -simd programs don't have
+			for(let file of tool.programs.flatMap(p => p.endsWith("-simd") ? [`${p}.js`] : [`${p}.js`, `${p}.wasi.wasm`])) {
 				// Get Durable Object
-				const path = `${tool.name}/${version.version}/${program}.js`;
+				const path = `${tool.name}/${version.version}/${file}`;
 				const id = env.stats.idFromName(path);
 				const obj = env.stats.get(id);
 
