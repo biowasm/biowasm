@@ -55,8 +55,17 @@ export async function GET({ request, platform, params }) {
 		},
 	});
 
-	// Log event only after return file to user
+	// Files over KV's 25 MiB limit are stored gzipped (see bin/manifest.py), so decompress them here.
+	// Cloudflare then compresses the response for the client, like it does for any other file
 	const path = `${params.tool}/${params.version}/${params.file}`;
+	if(ASSET_MANIFEST[path].endsWith(".gz") && response.status === 200) {
+		const headers = new Headers(response.headers);
+		headers.delete("Content-Length");
+		headers.delete("Content-Encoding");
+		const gzipped = new Blob([await response.arrayBuffer()]).stream();
+		response = new Response(gzipped.pipeThrough(new DecompressionStream("gzip")), { headers });
+	}
+
 	platform.context.waitUntil(logEvent({ request, platform, path }));
 
 	// Enable CORS

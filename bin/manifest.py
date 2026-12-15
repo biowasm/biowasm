@@ -4,6 +4,7 @@
 # records what is live in KV, which is only true once the deploy succeeds.
 
 import os
+import gzip
 import json
 import base64
 import argparse
@@ -23,6 +24,9 @@ DIR_CF_UPLOAD = (DIR_BUILD / "cf_kv_upload").resolve()  # suffixed with ".<n>.js
 # Cloudflare rejects bulk KV requests over 100MB, and `wrangler kv bulk put` only splits
 # on key count, so split on size here instead
 CF_UPLOAD_MAX_BYTES = 80 * 1000 * 1000
+# KV rejects values over 25 MiB, so bigger files are stored gzipped. The ".gz" at the end of their
+# key tells the worker to decompress them before sending them (see [file]/+server.js)
+KV_MAX_BYTES = 25 * 1024 * 1024
 
 # Global state
 MANIFEST = {}
@@ -73,6 +77,10 @@ def generate_manifests():
 		# Prepare the KV pair for Cloudflare Workers KV
 		kv_key = f"{path}:{hash}"
 		kv_value, kv_base64 = get_file_contents(str(DIR_BUILD / path))
+		if SIZES[path] > KV_MAX_BYTES:
+			kv_key += ".gz"
+			kv_value = base64.b64encode(gzip.compress((DIR_BUILD / path).read_bytes(), mtime=0)).decode("utf-8")
+			kv_base64 = True
 
 		# If adding new file, or hash of a file has changed, update the manifest
 		status = "new" if path not in MANIFEST else "changed" if MANIFEST[path] != kv_key else "same"

@@ -1,0 +1,51 @@
+diff --git a/cmd/root.go b/cmd/root.go
+index e52da3b..9c5debe 100644
+--- a/cmd/root.go
++++ b/cmd/root.go
+@@ -23,7 +23,6 @@ import (
+ 	"github.com/evolbioinfo/goalign/io/stockholm"
+ 	"github.com/evolbioinfo/goalign/io/utils"
+ 	"github.com/evolbioinfo/goalign/version"
+-	"github.com/fredericlemoine/cobrashell"
+ 	"github.com/spf13/cobra"
+ )
+ 
+@@ -94,13 +93,7 @@ Please note that in --auto-detect mode, phylip format is considered as not stric
+ 	},
+ 
+ 	Run: func(cmd *cobra.Command, args []string) {
+-		s := cobrashell.New()
+-		// display welcome info.
+-		s.Println(fmt.Sprintf("Welcome to Goalign Console %s", version.Version))
+-		s.Println("type \"help\" to get a list of available commands")
+-		cobrashell.AddCommands(s, cmd.Root(), nil, cmd.Root().Commands()...)
+-		// We open a gotree console to interactively execute commands
+-		s.Run()
++		cmd.Help()
+ 	},
+ }
+ 
+diff --git a/io/utils/writefiles.go b/io/utils/writefiles.go
+index 20e0ad1..178bf7b 100644
+--- a/io/utils/writefiles.go
++++ b/io/utils/writefiles.go
+@@ -64,11 +64,18 @@ func (xswc *xzstringwritercloser) WriteString(s string) (nn int, err error) {
+ 	return xswc.buf.WriteString(s)
+ }
+ 
++// Stands in for /dev/null, which a WASI sandbox doesn't have
++type discard struct{}
++
++func (discard) Write(p []byte) (int, error)       { return len(p), nil }
++func (discard) WriteString(s string) (int, error) { return len(s), nil }
++func (discard) Close() error                      { return nil }
++
+ func OpenWriteFile(file string) (f StringWriterCloser, err error) {
+ 	if file == "stdout" || file == "-" {
+ 		f = os.Stdout
+ 	} else if file == "none" {
+-		f, err = os.OpenFile(os.DevNull, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666)
++		f = discard{}
+ 	} else if strings.HasSuffix(file, ".gz") {
+ 		var fi *os.File
+ 		if fi, err = os.Create(file); err != nil {

@@ -1,0 +1,16 @@
+--- a/vendor/github.com/edsrzf/mmap-go/mmap_wasip1.go
++++ b/vendor/github.com/edsrzf/mmap-go/mmap_wasip1.go
+@@ -0,0 +1,13 @@
++package mmap
++
++import "errors"
++
++// No mmap on WASI. Only "goleft depth" maps a file, and it also needs to run samtools, which can't work here
++func mmap(len int, inprot, inflags, fd uintptr, off int64) ([]byte, error) {
++	return nil, errors.New("mmap is not supported in WebAssembly")
++}
++
++func (m MMap) flush() error  { return nil }
++func (m MMap) lock() error   { return nil }
++func (m MMap) unlock() error { return nil }
++func (m MMap) unmap() error  { return nil }

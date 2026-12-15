@@ -1,0 +1,27 @@
+diff --git a/cmd/root.go b/cmd/root.go
+index fd1c7cb..5b22ddb 100644
+--- a/cmd/root.go
++++ b/cmd/root.go
+@@ -16,7 +16,6 @@ import (
+ 	"github.com/evolbioinfo/gotree/io/fileutils"
+ 	"github.com/evolbioinfo/gotree/io/utils"
+ 	"github.com/evolbioinfo/gotree/tree"
+-	"github.com/fredericlemoine/cobrashell"
+ 	"github.com/spf13/cobra"
+ )
+ 
+@@ -91,13 +90,7 @@ Different usages are implemented:
+ 	},
+ 
+ 	Run: func(cmd *cobra.Command, args []string) {
+-		s := cobrashell.New()
+-		// display welcome info.
+-		s.Println(fmt.Sprintf("Welcome to Gotree Console %s", Version))
+-		s.Println("type \"help\" to get a list of available commands")
+-		cobrashell.AddCommands(s, cmd.Root(), nil, cmd.Root().Commands()...)
+-		// We open a gotree console to interactively execute commands
+-		s.Run()
++		cmd.Help()
+ 	},
+ 
+ 	PersistentPostRun: func(cmd *cobra.Command, args []string) {

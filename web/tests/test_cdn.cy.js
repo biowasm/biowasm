@@ -32,6 +32,10 @@ const EXPECTED_OUTPUTS = {
 	"tools/bwa/examples/v0.7.19.html": [`read1\t0\tchr1\t31\t60\t100M\t*\t0\t0\tGTTGCTCCACAGGTAGCCTGCCGTCGTGGTCCGCAACACTCGCACGCTGTGTCAGGGCGATCCTCCGGATAACACCACCTCCACAAACGAAGACAACCCT\tIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\tNM:i:1\tMD:Z:50T49\tAS:i:95\tXS:i:0\nread2\t16\tchr1\t201\t60\t100M\t*\t0\t0\tATAGTCCAACTTTCCGGGTATTGGCCGCTTGGCTAGTCGTCGGCACTGGCAGCTGATACATGCAGAGCTCCTGATAAGCTACCCGCTACGTGGCAGTCGC\tIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\tNM:i:1\tMD:Z:50T49\tAS:i:95\tXS:i:0\nread3\t0\tchr1\t381\t60\t100M\t*\t0\t0\tATGTATCCCGATGTCAGTGATTCCATTTTTCATAGAGGAGTTGTTGAACTTCCAAGAAGCCCGACAGGAGCAGGATTCACGGATCGTACCGAATAACAAC\tIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\tNM:i:1\tMD:Z:50C49\tAS:i:95\tXS:i:0`],
 	"tools/cawlign/examples/0.1.0.html": ["PP483868.1 HIV-1 isolate 0821088J_3"],
 	"tools/coreutils/examples/v8.32.html": [`total 3.5K\ndrwxrwxrwx 1 0 0 4.0K`],
+	"tools/csvtk/examples/v0.39.0.html": [
+		`tissue,reads:sum,reads:mean\nbrain,1800.00,900.00\nliver,1600.00,800.00`,
+		`S4       brain    1000    NA`
+	],
 	"tools/fastp/examples/v0.20.1.html": [
 		`\t"summary": {\n\t\t"before_filtering": {\n\t\t\t"total_reads":9,\n\t\t\t"total_bases":1208,\n\t\t\t"q20_bases":1078,\n\t\t\t"q30_bases":1005,\n\t\t\t"q20_rate":0.892384,\n\t\t\t"q30_rate":0.831954,\n\t\t\t"read1_mean_length":134,\n\t\t\t"gc_content":0.354305\n\t\t},\n\t\t"after_filtering": {\n\t\t\t"total_reads":8,\n\t\t\t"total_bases":1208,\n\t\t\t"q20_bases":1078,\n\t\t\t"q30_bases":1005,\n\t\t\t"q20_rate":0.892384,\n\t\t\t"q30_rate":0.831954,\n\t\t\t"read1_mean_length":151,\n\t\t\t"gc_content":0.354305\n\t\t}\n\t}`,
 		`\t"summary": {\n\t\t"before_filtering": {\n\t\t\t"total_reads":50,\n\t\t\t"total_bases":7400,\n\t\t\t"q20_bases":7308,\n\t\t\t"q30_bases":7169,\n\t\t\t"q20_rate":0.987568,\n\t\t\t"q30_rate":0.968784,\n\t\t\t"read1_mean_length":148,\n\t\t\t"gc_content":0.409459\n\t\t},\n\t\t"after_filtering": {\n\t\t\t"total_reads":50,\n\t\t\t"total_bases":7400,\n\t\t\t"q20_bases":7308,\n\t\t\t"q30_bases":7169,\n\t\t\t"q20_rate":0.987568,\n\t\t\t"q30_rate":0.968784,\n\t\t\t"read1_mean_length":148,\n\t\t\t"gc_content":0.409459\n\t\t}\n\t}`
@@ -52,6 +56,18 @@ const EXPECTED_OUTPUTS = {
 	"tools/gawk/examples/gawk-5.1.0.html": [`column2\n2\n5\n8\nTotal of column 2 = 15`],
 	"tools/gfatools/examples/30ea19b3d513e7bf77b2e8d9a185b88f17eb2a2b.html": [`MTh4001	+	MTh4502	+	0M	SR:i:0	L1:i:501	L2:i:5003`],
 	"tools/gffread/examples/v0.12.7.html": [`##gff-version 3\n# gffread v0.12.7\n# gffread /gffread/annotation.gff\nNT_187562.1	BestRefSeq	mRNA	411	68627	.	+	.	ID=rna157470;geneID=gene55473;gene_name=MGAM\nNT_187562.1	BestRefSeq	exon	411	495	.	+	.	Parent=rna157470\nNT_187562.1	BestRefSeq	exon	1995	2051	.	+	.	Parent=rna157470`],
+	"tools/goalign/examples/v0.4.1.html": [
+		`length\t21\nnseqs\t5\navgalleles\t1.3333\nvariable sites\t7`,
+		`>mouse\n..................T..\n>rat\n..............C...T..`,
+		`>rat\nMALWIRF\n>chicken\nMALWIRS`
+	],
+	"tools/goleft/examples/v0.2.6.html": [
+		`unknown\tsample_issue_27_0001\t-9\t-9\t-9\t-9\t312\t304\t6\t1\t0.000\t312.00\t6517502\t0`
+	],
+	"tools/gotree/examples/v0.5.2.html": [
+		`0\t3\t1\thuman\t0.02000000\t0.37000000\n0\t4\t1\tchimp\t0.03000000\t0.38000000`,
+		`+--------------- chicken`
+	],
 	"tools/grep/examples/v3.7.html": [`good\ngreat`],
 	"tools/hmmer/examples/hmmer-3.4.html": [`1.9e-67  217.7   0.1    2.1e-67  217.5   0.1    1.0  1  HBB_MANSP`],
 	"tools/htslib/examples/1.10.html": [

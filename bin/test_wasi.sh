@@ -142,6 +142,22 @@ expect tools/vcfanno/wasi/examples/v0.3.10.sh \
 	$'chr1\t100\t.\tA\tG\t50.0\tPASS\tknown_id=rs1;known_ac=12;known_af_percent=12.5' \
 	$'chr1\t250\t.\tT\tC\t50.0\tPASS\t.'
 
+expect tools/csvtk/wasi/examples/v0.39.0.sh \
+	$'tissue,reads:sum,reads:mean\nbrain,1800.00,900.00\nliver,1600.00,800.00' \
+	"S4       brain    1000"
+
+expect tools/gotree/wasi/examples/v0.5.2.sh \
+	$'0\t3\t1\thuman\t0.02000000\t0.37000000' \
+	"+--------------- chicken"
+
+expect tools/goalign/wasi/examples/v0.4.1.sh \
+	$'>mouse\n..................T..' \
+	$'>chicken\nMALWIRS'
+
+expect tools/goleft/wasi/examples/v0.2.6.sh \
+	$'unknown\tsample_issue_27_0001\t-9\t-9\t-9\t-9\t312\t304\t6\t1\t0.000\t312.00\t6517502\t0' \
+	"out/out-indexcov-depth-18.png"
+
 expect tools/bhtsne/wasi/examples/1a62a5d3842944d832837b5522143cf892908f53.sh \
 	$'low1\t88.7448\t-78.4374' \
 	$'high6\t-223.298\t-18.8659'

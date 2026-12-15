@@ -1,0 +1,30 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["gotree/0.5.2"]);
+
+// Create mock tree in Newick format
+await CLI.mount({
+	name: "tree.nw",
+	data: "((human:0.02,chimp:0.03):0.05,(mouse:0.3,rat:0.28):0.2,chicken:0.6);"
+});
+
+// Run "gotree reroot" to root the tree on chicken, then "gotree stats tips" to get each species' distance to the root
+await CLI.exec("gotree reroot outgroup -i tree.nw -o rooted.nw chicken");
+const output = await CLI.exec("gotree stats tips -i rooted.nw");
+document.getElementById("output").innerHTML = output;
+
+// Run "gotree draw" to draw the rooted tree as text and as an SVG image
+const output2 = await CLI.exec("gotree draw text -i rooted.nw -w 50");
+document.getElementById("output2").innerHTML = output2;
+await CLI.exec("gotree draw svg -i rooted.nw -w 300 -H 200 -o tree.svg");
+document.getElementById("image").innerHTML = await CLI.cat("tree.svg");
+</script>
+
+<h4>Output of <code>gotree stats tips</code>:</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>gotree draw text</code>:</h4>
+<pre id="output2">Loading...</pre>
+
+<h4>Output of <code>gotree draw svg</code>:</h4>
+<div id="image">Loading...</div>

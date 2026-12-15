@@ -1,0 +1,31 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["goalign/0.4.1"]);
+
+// Create mock alignment in FASTA format
+await CLI.mount({
+	name: "aln.fa",
+	data: ">human\nATGGCCCTGTGGATGCGCCTC\n>chimp\nATGGCCCTGTGGATGCGCCTC\n>mouse\nATGGCCCTGTGGATGCGCTTC\n>rat\nATGGCCCTGTGGATCCGCTTC\n>chicken\nATGGCTCTCTGGATCCGATCA\n"
+});
+
+// Run "goalign stats" to get the size of the alignment and its base composition
+const output = await CLI.exec("goalign stats -i aln.fa");
+document.getElementById("output").innerHTML = output;
+
+// Run "goalign diff" to only show the bases that differ from the first sequence
+const output2 = await CLI.exec("goalign diff -i aln.fa");
+document.getElementById("output2").innerHTML = output2;
+
+// Run "goalign translate" to translate the alignment into amino acids
+const output3 = await CLI.exec("goalign translate -i aln.fa");
+document.getElementById("output3").innerHTML = output3;
+</script>
+
+<h4>Output of <code>goalign stats</code>:</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>goalign diff</code>:</h4>
+<pre id="output2">Loading...</pre>
+
+<h4>Output of <code>goalign translate</code>:</h4>
+<pre id="output3">Loading...</pre>

@@ -1,0 +1,25 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["csvtk/0.39.0"]);
+
+// Create mock CSV files
+await CLI.mount([
+	{ name: "samples.csv", data: "sample,tissue,reads\nS1,liver,1200\nS2,brain,800\nS3,liver,400\nS4,brain,1000\n" },
+	{ name: "metadata.csv", data: "sample,sex\nS1,F\nS2,M\nS3,M\n" }
+]);
+
+// Run "csvtk summary" to get the total and mean number of reads per tissue
+const output = await CLI.exec("csvtk summary --groups tissue --fields reads:sum,reads:mean samples.csv");
+document.getElementById("output").innerHTML = output;
+
+// Run "csvtk join" to add the metadata of each sample, then show the result as an aligned table
+await CLI.exec("csvtk join --fields sample --left-join --na NA samples.csv metadata.csv -o joined.csv");
+const output2 = await CLI.exec("csvtk pretty joined.csv");
+document.getElementById("output2").innerHTML = output2;
+</script>
+
+<h4>Output of <code>csvtk summary</code>:</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>csvtk join</code>:</h4>
+<pre id="output2">Loading...</pre>

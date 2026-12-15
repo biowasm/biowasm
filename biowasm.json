@@ -204,6 +204,20 @@
 			]
 		},
 		{
+			"name": "csvtk",
+			"url": "https://github.com/shenwei356/csvtk.git",
+			"programs": ["csvtk"],
+			"description": "Toolkit for CSV/TSV file manipulation",
+			"language": "go",
+			"categories": ["formats", "utilities"],
+			"versions": [
+				{
+					"version": "0.39.0",
+					"branch": "v0.39.0"
+				}
+			]
+		},
+		{
 			"name": "diamond",
 			"url": "https://github.com/bbuchfink/diamond.git",
 			"programs": ["diamond", "diamond-simd"],
@@ -303,6 +317,49 @@
 				{
 					"version": "0.12.7",
 					"branch": "v0.12.7"
+				}
+			]
+		},
+		{
+			"name": "goalign",
+			"url": "https://github.com/evolbioinfo/goalign.git",
+			"programs": ["goalign"],
+			"description": "Toolkit for manipulating multiple sequence alignments",
+			"language": "go",
+			"categories": ["alignment", "formats"],
+			"versions": [
+				{
+					"version": "0.4.1",
+					"branch": "v0.4.1"
+				}
+			]
+		},
+		{
+			"name": "goleft",
+			"url": "https://github.com/brentp/goleft.git",
+			"programs": ["goleft"],
+			"description": "Coverage tools for BAM/CRAM files and their indexes",
+			"language": "go",
+			"categories": ["quality-control"],
+			"files": ["js", "wasm", "data"],
+			"versions": [
+				{
+					"version": "0.2.6",
+					"branch": "v0.2.6"
+				}
+			]
+		},
+		{
+			"name": "gotree",
+			"url": "https://github.com/evolbioinfo/gotree.git",
+			"programs": ["gotree"],
+			"description": "Toolkit for manipulating phylogenetic trees",
+			"language": "go",
+			"categories": ["phylogenetics"],
+			"versions": [
+				{
+					"version": "0.5.2",
+					"branch": "v0.5.2"
 				}
 			]
 		},

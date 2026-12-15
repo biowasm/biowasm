@@ -1,0 +1,26 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["goleft/0.2.6"]);
+
+// Run "goleft indexcov" to estimate coverage from a BAM index alone, without reading the alignments.
+// The BAM file (only its header is needed) and its index are preloaded at /goleft/test
+await CLI.exec("goleft indexcov --directory out /goleft/test/sample_issue_27_0001.bam");
+
+// Show the summary of the sample, e.g. how many 16kb bins are outside the expected coverage
+document.getElementById("output").innerHTML = await CLI.cat("out/out-indexcov.ped");
+
+// Show the coverage plot of one of the chromosomes
+const plot = await CLI.downloadBlob("out/out-indexcov-depth-KU215903.png");
+document.getElementById("image").src = URL.createObjectURL(plot);
+
+// Run "goleft samplename" to get the sample name from the BAM header
+const output2 = await CLI.exec("goleft samplename /goleft/test/sample_issue_27_0001.bam");
+document.getElementById("output2").innerHTML = output2;
+</script>
+
+<h4>Output of <code>goleft indexcov</code>:</h4>
+<pre id="output">Loading...</pre>
+<img id="image" alt="Coverage plot" />
+
+<h4>Output of <code>goleft samplename</code>:</h4>
+<pre id="output2">Loading...</pre>
