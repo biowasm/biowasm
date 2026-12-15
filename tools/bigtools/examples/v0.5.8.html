@@ -1,0 +1,35 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["bigtools/0.5.8"]);
+
+// Signal along two chromosomes (bedGraph), the chromosome sizes, and regions of interest (BED)
+await CLI.mount([
+	{ name: "signal.bedGraph", data: "chr1\t0\t100\t0.5\nchr1\t100\t250\t2\nchr1\t400\t600\t1.25\nchr2\t50\t300\t3\nchr2\t300\t800\t0.75\n" },
+	{ name: "chrom.sizes", data: "chr1\t1000\nchr2\t800\n" },
+	{ name: "peaks.bed", data: "chr1\t0\t200\tpeak1\nchr1\t350\t650\tpeak2\nchr2\t0\t800\tpeak3\n" }
+]);
+
+// Convert the bedGraph to a bigWig, summarize it, and read one chromosome back
+await CLI.exec("bigtools bedgraphtobigwig signal.bedGraph chrom.sizes signal.bw");
+document.getElementById("info").textContent = await CLI.exec("bigtools bigwiginfo signal.bw");
+document.getElementById("bedgraph").textContent = await CLI.exec("bigtools bigwigtobedgraph --chrom chr2 signal.bw -");
+
+// Signal over each region: name, size, bases covered, sum, mean over all bases, mean over covered bases
+document.getElementById("average").textContent = await CLI.exec("bigtools bigwigaverageoverbed signal.bw peaks.bed -");
+
+// The regions as a bigBed, and the ones that overlap chr1:300-500
+await CLI.exec("bigtools bedtobigbed peaks.bed chrom.sizes peaks.bb");
+document.getElementById("bed").textContent = await CLI.exec("bigtools bigbedtobed --chrom chr1 --start 300 --end 500 peaks.bb -");
+</script>
+
+<h4>Output of <code>bigtools bigwiginfo signal.bw</code>:</h4>
+<pre id="info">Loading...</pre>
+
+<h4>Output of <code>bigtools bigwigtobedgraph --chrom chr2 signal.bw -</code>:</h4>
+<pre id="bedgraph">Loading...</pre>
+
+<h4>Output of <code>bigtools bigwigaverageoverbed signal.bw peaks.bed -</code>:</h4>
+<pre id="average">Loading...</pre>
+
+<h4>Output of <code>bigtools bigbedtobed --chrom chr1 --start 300 --end 500 peaks.bb -</code>:</h4>
+<pre id="bed">Loading...</pre>

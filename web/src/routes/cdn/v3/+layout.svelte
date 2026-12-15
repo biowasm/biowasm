@@ -8,7 +8,10 @@ import { formatCount } from "$lib/utils";
 export let data;
 
 $: ({ tool, version } = $page.params);
-$: title = `Packages${!tool ? "" : ": " + tool}${!version ? "" : " / " + version}`;
+$: title = !tool ? "Packages" : `Run ${tool}${!version ? "" : " " + version} in the browser`;
+$: description = !tool
+	? `${nbPackages} bioinformatics tools compiled to WebAssembly and hosted on a free CDN, ready to run in the browser.`
+	: `Run ${tool} in the browser with WebAssembly, already compiled and hosted on the free biowasm CDN. ${CONFIG.tools.find(t => t.name === tool)?.description}`;
 
 // Newest first, for the version picker
 $: versions = [...(CONFIG.tools.find(t => t.name === tool)?.versions || [])].reverse().map(v => v.version);
@@ -43,11 +46,13 @@ function getRepo(tool, version) {
 
 <svelte:head>
 	<title>{title} | Biowasm</title>
+	<meta name="description" content={description} />
 </svelte:head>
 
 <div class="d-flex justify-content-between align-items-start">
 <h4>
-	<Breadcrumb>
+	<!-- Keep the description close to the tool name -->
+	<Breadcrumb listClassName={tool ? "mb-0" : ""}>
 		<BreadcrumbItem>
 			{#if tool == null}
 				Packages

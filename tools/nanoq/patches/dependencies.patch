@@ -1,0 +1,11 @@
+--- a/needletail-0.4.1/Cargo.toml
++++ b/needletail-0.4.1/Cargo.toml
+@@ -28,7 +28,7 @@
+ lto = true
+ 
+ [lib]
+-crate-type = ["cdylib", "rlib"]
++crate-type = ["rlib"]
+ bench = false
+ 
+ [[bench]]

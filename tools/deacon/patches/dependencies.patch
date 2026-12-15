@@ -1,0 +1,91 @@
+--- a/rapidhash-4.5.1/src/inner/mix_np.rs
++++ b/rapidhash-4.5.1/src/inner/mix_np.rs
+@@ -28,7 +28,7 @@ pub(super) const fn rapid_mum_np<const PROTECTED: bool>(a: u64, b: u64) -> (u64,
+         ),
+         target_arch = "aarch64",
+         target_arch = "x86_64",
+-        all(target_family = "wasm", target_feature = "wide-arithmetic"),
++        target_family = "wasm",
+     ))]
+     {
+         let r = (a as u128).wrapping_mul(b as u128);
+@@ -47,7 +47,7 @@ pub(super) const fn rapid_mum_np<const PROTECTED: bool>(a: u64, b: u64) -> (u64,
+         ),
+         target_arch = "aarch64",
+         target_arch = "x86_64",
+-        all(target_family = "wasm", target_feature = "wide-arithmetic"),
++        target_family = "wasm",
+     )))]
+     {
+         // u64 x u64 -> u128 product is quite expensive on 32-bit.
+@@ -94,7 +94,7 @@ pub(super) const fn rapid_mix_np<const PROTECTED: bool>(a: u64, b: u64) -> u64 {
+         ),
+         target_arch = "aarch64",
+         target_arch = "x86_64",
+-        all(target_family = "wasm", target_feature = "wide-arithmetic"),
++        target_family = "wasm",
+     ))]
+     {
+         let r = (a as u128).wrapping_mul(b as u128);
+@@ -113,7 +113,7 @@ pub(super) const fn rapid_mix_np<const PROTECTED: bool>(a: u64, b: u64) -> u64 {
+         ),
+         target_arch = "aarch64",
+         target_arch = "x86_64",
+-        all(target_family = "wasm", target_feature = "wide-arithmetic"),
++        target_family = "wasm",
+     )))]
+     {
+         // u64 x u64 -> u128 product is quite expensive on 32-bit.
+--- /dev/null
++++ b/sucds-0.9.1/Cargo.toml
+@@ -0,0 +1,4 @@
++[package]
++name = "sucds"
++version = "0.9.1"
++edition = "2021"
+--- /dev/null
++++ b/sucds-0.9.1/src/lib.rs
+@@ -0,0 +1,43 @@
++//! Stand-in for sucds, which only builds for 64-bit targets. binseq stores the positions of
++//! N bases in CBQ files with it, a format the WebAssembly builds of deacon reject.
++use std::io::{ErrorKind::Unsupported, Read, Result, Write};
++
++pub trait Serializable: Sized {
++    fn serialize_into<W: Write>(&self, writer: W) -> Result<usize>;
++    fn deserialize_from<R: Read>(reader: R) -> Result<Self>;
++}
++
++pub mod mii_sequences {
++    use super::*;
++
++    #[derive(Clone)]
++    pub enum EliasFano {}
++    pub struct EliasFanoBuilder;
++
++    impl EliasFano {
++        pub fn iter(&self, _k: usize) -> std::iter::Empty<u64> {
++            match *self {}
++        }
++    }
++
++    impl Serializable for EliasFano {
++        fn serialize_into<W: Write>(&self, _writer: W) -> Result<usize> {
++            match *self {}
++        }
++        fn deserialize_from<R: Read>(_reader: R) -> Result<Self> {
++            Err(Unsupported.into())
++        }
++    }
++
++    impl EliasFanoBuilder {
++        pub fn new(_universe: u64, _num_vals: usize) -> Result<Self> {
++            Err(Unsupported.into())
++        }
++        pub fn extend<I>(&mut self, _vals: I) -> Result<()> {
++            Ok(())
++        }
++        pub fn build(self) -> EliasFano {
++            unreachable!()
++        }
++    }
++}

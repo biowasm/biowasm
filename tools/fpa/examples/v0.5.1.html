@@ -1,0 +1,28 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["fpa/0.5.1"]);
+
+// All-vs-all overlaps of 7 long reads in PAF, as minimap2 writes them: dovetails between the ends of two reads,
+// readD contained in readA, a match inside readE and readC, readA against itself, and a 300bp overlap
+await CLI.mount([{ name: "overlaps.paf", data: `readA\t5000\t3000\t5000\t+\treadB\t6000\t0\t2000\t2000\t2000\t60
+readB\t6000\t4500\t6000\t+\treadC\t4000\t0\t1500\t1500\t1500\t60
+readD\t1200\t0\t1200\t+\treadA\t5000\t2000\t3200\t1200\t1200\t60
+readE\t5000\t1000\t2000\t+\treadC\t4000\t1500\t2500\t1000\t1000\t60
+readA\t5000\t0\t5000\t+\treadA\t5000\t0\t5000\t5000\t5000\t60
+readC\t4000\t3700\t4000\t-\treadF\t3000\t2700\t3000\t300\t300\t60
+readC\t4000\t2800\t4000\t+\treadG\t3500\t0\t1200\t1200\t1200\t60
+` }]);
+
+// Drop self-matches, internal matches and overlaps shorter than 500bp
+document.getElementById("drop").textContent = await CLI.exec("fpa -i overlaps.paf drop --same-name --internalmatch --length-lower 500");
+
+// Keep the dovetails only, and also write them as an overlap graph
+await CLI.exec("fpa -i overlaps.paf -o dovetails.paf drop --same-name keep --dovetail gfa -o graph.gfa");
+document.getElementById("gfa").textContent = await CLI.cat("graph.gfa");
+</script>
+
+<h4>Output of <code>fpa drop --same-name --internalmatch --length-lower 500</code>:</h4>
+<pre id="drop">Loading...</pre>
+
+<h4>Contents of <code>graph.gfa</code> after <code>fpa drop --same-name keep --dovetail gfa</code>:</h4>
+<pre id="gfa">Loading...</pre>

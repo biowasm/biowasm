@@ -1,0 +1,70 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 9e5c80f..afb5974 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -15,7 +15,7 @@ categories = ["command-line-utilities", "science"]
+ 
+ [dependencies]
+ clap = { version = "4.6.1", features = ["derive"] }
+-rust-htslib = { version = "1.0.0", features = ["s3"] }
++rust-htslib = { version = "1.0.0", default-features = false, features = ["bzip2"] }
+ log = "0.4.30"
+ env_logger = "0.11.10"
+ chrono = "0.4.44" 
+@@ -26,7 +26,7 @@ itertools = "0.15.0"
+ 
+ libz-sys = "1.1.29"
+ url = "2.5.8"
+-hts-sys = "2.1.1"
++hts-sys = { version = "2.1.1", default-features = false }
+ serde = { version = "1.0.219", features = ["derive"] }
+ serde_json = "1.0.150"
+ 
+diff --git a/src/extract_from_bam.rs b/src/extract_from_bam.rs
+index 8d2a020..8c085c9 100644
+--- a/src/extract_from_bam.rs
++++ b/src/extract_from_bam.rs
+@@ -130,8 +130,6 @@ pub fn extract(args: &crate::Cli) -> (Data, rust_htslib::bam::Header) {
+     }
+     let header = bam.header().clone();
+     let header = rust_htslib::bam::Header::from_template(&header);
+-    bam.set_threads(args.threads)
+-        .expect("Failure setting decompression threads");
+ 
+     let min_read_len = u32::try_from(args.min_read_len).unwrap_or(u32::MAX);
+     let mut all_reads = 0;
+diff --git a/src/histograms.rs b/src/histograms.rs
+index 8d68ae9..c76e04c 100644
+--- a/src/histograms.rs
++++ b/src/histograms.rs
+@@ -213,7 +213,7 @@ fn make_histogram_lengths<W: Write>(array: &[u32], writer: &mut W, scaled: bool)
+     .expect("Unable to write histogram");
+     for (index, (entry, bp)) in hist.counts.iter().zip(hist.bases.iter()).enumerate() {
+         let bar = if scaled {
+-            "∎".repeat((*bp as usize) / dotsize)
++            "∎".repeat((*bp / dotsize as u128) as usize)
+         } else {
+             "∎".repeat((*entry as usize) / dotsize)
+         };
+@@ -231,7 +231,7 @@ fn make_histogram_lengths<W: Write>(array: &[u32], writer: &mut W, scaled: bool)
+     }
+     if overflow > 0 {
+         let bar = if scaled {
+-            "∎".repeat((overflow_bp as usize) / dotsize)
++            "∎".repeat((overflow_bp / dotsize as u128) as usize)
+         } else {
+             "∎".repeat(overflow / dotsize)
+         };
+diff --git a/src/main.rs b/src/main.rs
+index 99b18ab..6e15ded 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -79,7 +79,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
+     unsafe {
+         libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+     }
+-    env_logger::init();
++    let _ = env_logger::try_init();
+     let mut args = Cli::parse();
+     utils::is_file(&args.input).unwrap_or_else(|err| utils::exit_with_error(&err));
+     check_stdin_input(&args.input);

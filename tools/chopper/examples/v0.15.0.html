@@ -1,0 +1,62 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["chopper/0.15.0"], { printInterleaved: false });
+
+// Six reads: read2 is low quality, read3 is short, read5 has low-quality ends, and read4 and read6
+// come from the control sequence (read6 from its reverse strand)
+const reads = `@read1
+CTGGATCCCCATGATATTCAAGAACTATACATTAAGTTGAACCTCCAGAACACATGTTTCAGTCACGTAGTGCCATCATCGATCACGGAATGTAGCATCAATGATCGAGCCGTGGAAAAAACGTGACTCGCGGACCAGCCTTTAGGTCTT
++
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+@read2
+CTACTTAACTACAACTGTTCCGCGGCGGCATTGCCCTTAACTAGCGTTACTAACTAGAGTTTTACTGACGGAAAGTGAGCAAAGGCTAACGTTATTCCGTGAGCACGGGACATCCATTCT
++
+''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''
+@read3
+TCGTGAGCTACAGCTCGAGAATCAGCTTCTAACCAAGCGA
++
+????????????????????????????????????????
+@read4
+CCGGCCCCTGAGTCCGAGGAGAGGGTGCTTCAGAGTATGTATACCACTGGGTCGGATACGGCGGAGGGCACGTCAATACGGTTCAATGCCCTAATGCATGCTCTTGTGGTTCATCTGCATGGAGAGGGTGGGCATGGGTGGGGGTGCTGGCCCGTGATCTGGACCACCCATCCACAGCTCATTGTACGGAGTGTAGAGAGGGGCTTGTCCTTCCAGATAGCGTTTATGTTTCGGTGTAGGTGCTAATCGACTATGCTACTGCGGTTAACGGGGATGGCAA
++
+5555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555
+@read5
+GCTACTTTAAGCATTGATGAATGCGTCGTAAGTGATACTCGACGATTCTCATGCAACGAAGTTAACCTATAGTAACTTACATTTTACGCGCTAGCTTCGCTGGAACTAATATCCATGTCTCAGAACTAGCGGCCGAGAATGGGTTCCGAATCCTAAACTC
++
+$$$$$$$$$$<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<$$$$$$$$$$$$
+@read6
+CCTATGCGCTCGAACTGGGTACCCCAATCAATGGGTTTTAGGTCACCGAACCCGCAGGATTGAGTATTCAAAGATTTTCTGGAACGGCCGTCGCGCGTCCAACTATGATTCTATTGTGAGGGGCGTGTTTAATACTTTCGTTAGCAAGGCACATCTAGGGAAAAATGTACTTGCCATCCCCGTTAACCGCAGTAGCATAGTCGATTAGCACCTACACCGAAACAGAAACGCTATCTGGAAGGACAAGCCCCGCTCTACACCCGGTACAATGAGCTGTGGA
++
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+`;
+const control = `>control
+GGATCACAGTCTACACTGCTCACTCCAACCCCGGCCCCTGAGTCCGAGGAGAGGGTGCTTCAGAGTATGTATACCACTGGGTAGGATACGGCGGAGGGCACGTCAATACGGTTCAATGCCCTACTGCATGCTCTTGTGGTTCATCTGCATGGAGAGGGTGGGCATGGGTGGGGGTGCTGGCCCGTGATCTGGACCTCCCATCCACAGCTCATTGTACCGAGTGTAGAGAGGGGCTTGTCCTTCCAGATAGCGTTTCTGTTTCGGTGTAGGTGCTAATCGACTATGCTACTGCGGTTAACGGGGATGGCAAGTACATTTTTTCGTAGATGTGCCTTGCTAACGAAAGTATTAAACACGTCCCTCACAATAGAATCATAGTTGGACGCGCGACGGCCGTTCCAGAAAATCTTTGAATACTCAATCCTGCGGGTTCGGTGACCTAAAACCCATTGATTGTGTTACCCAGTTCGAGCGCATAGGGAATTCAGGTCCACACATGG
+`;
+await CLI.mount([
+	{ name: "reads.fq", data: reads },
+	{ name: "control.fa", data: control }
+]);
+
+// Keep reads of at least 100 bp with a mean quality of Q10 or more. The reads go to stdout and the count to stderr
+const filtered = await CLI.exec("chopper -i reads.fq -q 10 -l 100");
+document.getElementById("filtered").textContent = filtered.stderr + filtered.stdout;
+
+// Also crop 10 bases from the start and 12 from the end of each read
+const cropped = await CLI.exec("chopper -i reads.fq -q 10 -l 100 --trim-approach fixed-crop --headcrop 10 --tailcrop 12");
+document.getElementById("cropped").textContent = cropped.stderr + cropped.stdout;
+
+// Also remove contaminants: reads that align to the control over at least 90% of their length
+const clean = await CLI.exec("chopper -i reads.fq -q 10 -l 100 --contam control.fa");
+document.getElementById("clean").textContent = clean.stderr + clean.stdout;
+
+// Input can also be .gz/.bz2/.xz FASTQ or unaligned BAM; with BAM, add --output-format fastq because Aioli returns stdout as text
+</script>
+
+<h4>Output of <code>chopper -q 10 -l 100</code>:</h4>
+<pre id="filtered">Loading...</pre>
+
+<h4>Output of <code>chopper -q 10 -l 100 --trim-approach fixed-crop --headcrop 10 --tailcrop 12</code>:</h4>
+<pre id="cropped">Loading...</pre>
+
+<h4>Output of <code>chopper -q 10 -l 100 --contam control.fa</code>:</h4>
+<pre id="clean">Loading...</pre>

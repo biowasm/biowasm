@@ -1,0 +1,109 @@
+--- a/rustc-hash-1.1.0/src/lib.rs
++++ b/rustc-hash-1.1.0/src/lib.rs
+@@ -58,13 +58,10 @@
+ /// similar or slightly worse than FNV, but the speed of the hash function
+ /// itself is much higher because it works on up to 8 bytes at a time.
+ pub struct FxHasher {
+-    hash: usize,
++    hash: u64,
+ }
+ 
+-#[cfg(target_pointer_width = "32")]
+-const K: usize = 0x9e3779b9;
+-#[cfg(target_pointer_width = "64")]
+-const K: usize = 0x517cc1b727220a95;
++const K: u64 = 0x517cc1b727220a95;
+ 
+ impl Default for FxHasher {
+     #[inline]
+@@ -76,7 +73,7 @@
+ impl FxHasher {
+     #[inline]
+     fn add_to_hash(&mut self, i: usize) {
+-        self.hash = self.hash.rotate_left(5).bitxor(i).wrapping_mul(K);
++        self.hash = self.hash.rotate_left(5).bitxor(i as u64).wrapping_mul(K);
+     }
+ }
+ 
+@@ -84,17 +81,17 @@
+     #[inline]
+     fn write(&mut self, mut bytes: &[u8]) {
+         #[cfg(target_pointer_width = "32")]
+-        let read_usize = |bytes: &[u8]| u32::from_ne_bytes(bytes[..4].try_into().unwrap());
++        let read_usize = |bytes: &[u8]| u64::from_ne_bytes(bytes[..8].try_into().unwrap());
+         #[cfg(target_pointer_width = "64")]
+         let read_usize = |bytes: &[u8]| u64::from_ne_bytes(bytes[..8].try_into().unwrap());
+ 
+         let mut hash = FxHasher { hash: self.hash };
+         assert!(size_of::<usize>() <= 8);
+-        while bytes.len() >= size_of::<usize>() {
+-            hash.add_to_hash(read_usize(bytes) as usize);
+-            bytes = &bytes[size_of::<usize>()..];
++        while bytes.len() >= 8 {
++            hash.write_u64(read_usize(bytes));
++            bytes = &bytes[8..];
+         }
+-        if (size_of::<usize>() > 4) && (bytes.len() >= 4) {
++        if bytes.len() >= 4 {
+             hash.add_to_hash(u32::from_ne_bytes(bytes[..4].try_into().unwrap()) as usize);
+             bytes = &bytes[4..];
+         }
+@@ -126,8 +123,7 @@
+     #[cfg(target_pointer_width = "32")]
+     #[inline]
+     fn write_u64(&mut self, i: u64) {
+-        self.add_to_hash(i as usize);
+-        self.add_to_hash((i >> 32) as usize);
++        self.hash = self.hash.rotate_left(5).bitxor(i).wrapping_mul(K);
+     }
+ 
+     #[cfg(target_pointer_width = "64")]
+--- a/sled-0.34.7/src/config.rs
++++ b/sled-0.34.7/src/config.rs
+@@ -456,7 +456,7 @@
+             << 48;
+ 
+         #[cfg(not(miri))]
+-        let pid = u128::from(std::process::id());
++        let pid = 0;
+ 
+         #[cfg(miri)]
+         let pid = 0;
+@@ -467,7 +467,7 @@
+             // use shared memory for temporary linux files
+             format!("/dev/shm/pagecache.tmp.{}", salt).into()
+         } else {
+-            std::env::temp_dir().join(format!("pagecache.tmp.{}", salt))
++            format!("/tmp/pagecache.tmp.{}", salt).into()
+         }
+     }
+ 
+--- a/sled-0.34.7/src/pagecache/parallel_io_polyfill.rs
++++ b/sled-0.34.7/src/pagecache/parallel_io_polyfill.rs
+@@ -21,7 +21,7 @@
+ ) -> io::Result<usize> {
+     let _lock = GLOBAL_FILE_LOCK.lock();
+ 
+-    let mut f = file.try_clone()?;
++    let mut f = file;
+ 
+     let _ = f.seek(io::SeekFrom::Start(offset))?;
+ 
+@@ -48,7 +48,7 @@
+ ) -> io::Result<()> {
+     let _lock = GLOBAL_FILE_LOCK.lock();
+ 
+-    let mut f = file.try_clone()?;
++    let mut f = file;
+ 
+     let _ = f.seek(io::SeekFrom::Start(offset))?;
+ 
+@@ -80,7 +80,7 @@
+ ) -> io::Result<()> {
+     let _lock = GLOBAL_FILE_LOCK.lock();
+ 
+-    let mut f = file.try_clone()?;
++    let mut f = file;
+ 
+     let _ = f.seek(io::SeekFrom::Start(offset))?;
+ 

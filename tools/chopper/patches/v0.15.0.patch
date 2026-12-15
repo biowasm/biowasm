@@ -1,0 +1,55 @@
+diff --git a/src/formats.rs b/src/formats.rs
+index 24b3208..eb1aa6f 100644
+--- a/src/formats.rs
++++ b/src/formats.rs
+@@ -406,7 +406,7 @@ pub enum OutputWriter {
+     /// BGZF compression runs on its own worker threads, which need to own the
+     /// stream, so this writes to `Stdout` rather than to a lock on it.
+     Bam(
+-        bam::io::Writer<bgzf::io::MultithreadedWriter<Stdout>>,
++        bam::io::Writer<bgzf::io::Writer<Stdout>>,
+         Box<sam::Header>,
+     ),
+ }
+@@ -426,7 +426,7 @@ impl OutputWriter {
+                 let header = header.expect("BAM output needs a header").clone();
+                 let workers = NonZeroUsize::new(threads / 4).unwrap_or(NonZeroUsize::MIN);
+                 let mut writer = bam::io::Writer::from(
+-                    bgzf::io::MultithreadedWriter::with_worker_count(workers, io::stdout()),
++                    bgzf::io::Writer::new(io::stdout()),
+                 );
+                 writer.write_header(&header)?;
+                 Ok(OutputWriter::Bam(writer, Box::new(header)))
+diff --git a/src/main.rs b/src/main.rs
+index 33bdb65..75fb855 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -217,12 +217,13 @@ fn is_file(pathname: &str) -> Result<(), String> {
+ }
+ 
+ fn main() -> Result<(), Box<dyn Error>> {
+-    let args = Cli::parse();
++    let mut args = Cli::parse();
++    args.threads = 1;
+ 
+     rayon::ThreadPoolBuilder::new()
+         .num_threads(args.threads)
+         .build_global()
+-        .expect("Error: Unable to build threadpool");
++        .ok();
+ 
+     let input = Input::detect(file_reader(args.input.as_ref())?)?;
+     filter(input, args);
+diff --git a/src/modtags.rs b/src/modtags.rs
+index c791f02..ecdf74e 100644
+--- a/src/modtags.rs
++++ b/src/modtags.rs
+@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
+ static READS_WITH_MODS: AtomicUsize = AtomicUsize::new(0);
+ 
+ pub fn reads_with_mods() -> usize {
+-    READS_WITH_MODS.load(Ordering::Relaxed)
++    READS_WITH_MODS.swap(0, Ordering::Relaxed)
+ }
+ 
+ /// Reasons a read's base modification tags could not be rewritten. Every one of

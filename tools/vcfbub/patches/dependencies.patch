@@ -1,0 +1,82 @@
+--- a/rust-htslib-0.46.0/src/bam/mod.rs
++++ b/rust-htslib-0.46.0/src/bam/mod.rs
+@@ -1125,7 +1125,7 @@
+             );
+ 
+             (*rec).text = text as *mut c_char;
+-            (*rec).l_text = l_text as u64;
++            (*rec).l_text = l_text as _;
+             rec
+         };
+ 
+@@ -1390,9 +1390,9 @@
+                 header_string.len(),
+             );
+ 
+-            let rec = htslib::sam_hdr_parse((l_text + 1) as u64, text as *const c_char);
++            let rec = htslib::sam_hdr_parse((l_text + 1) as _, text as *const c_char);
+             (*rec).text = text as *mut c_char;
+-            (*rec).l_text = l_text as u64;
++            (*rec).l_text = l_text as _;
+             rec
+         };
+ 
+--- a/rust-htslib-0.46.0/src/bam/record.rs
++++ b/rust-htslib-0.46.0/src/bam/record.rs
+@@ -152,8 +152,8 @@
+ 
+         let mut sam_string = htslib::kstring_t {
+             s: sam_copy.as_ptr() as *mut c_char,
+-            l: sam_copy.len() as u64,
+-            m: sam_copy.len() as u64,
++            l: sam_copy.len() as _,
++            m: sam_copy.len() as _,
+         };
+ 
+         let succ = unsafe {
+@@ -286,12 +286,12 @@
+ 
+     /// Get insert size.
+     pub fn insert_size(&self) -> i64 {
+-        self.inner().core.isize
++        self.inner().core.isize_
+     }
+ 
+     /// Set insert size.
+     pub fn set_insert_size(&mut self, insert_size: i64) {
+-        self.inner_mut().core.isize = insert_size;
++        self.inner_mut().core.isize_ = insert_size;
+     }
+ 
+     fn qname_capacity(&self) -> usize {
+--- a/rust-htslib-0.46.0/src/bcf/record.rs
++++ b/rust-htslib-0.46.0/src/bcf/record.rs
+@@ -1008,7 +1008,7 @@
+     }
+ 
+     pub fn remove_alleles(&mut self, remove: &[bool]) -> Result<()> {
+-        let rm_set = unsafe { htslib::kbs_init(remove.len() as u64) };
++        let rm_set = unsafe { htslib::kbs_init(remove.len() as _) };
+ 
+         for (i, &r) in remove.iter().enumerate() {
+             if r {
+--- a/rust-htslib-0.46.0/src/bgzf/mod.rs
++++ b/rust-htslib-0.46.0/src/bgzf/mod.rs
+@@ -115,7 +115,7 @@
+             htslib::bgzf_read(
+                 self.inner,
+                 buf.as_mut_ptr() as *mut libc::c_void,
+-                buf.len() as u64,
++                buf.len() as _,
+             )
+         };
+         if nbytes < 0 {
+@@ -261,7 +261,7 @@
+             htslib::bgzf_write(
+                 self.inner,
+                 buf.as_ptr() as *mut libc::c_void,
+-                buf.len() as u64,
++                buf.len() as _,
+             )
+         };
+         if nbytes < 0 {

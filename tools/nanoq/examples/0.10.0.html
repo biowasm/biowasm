@@ -1,0 +1,28 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["nanoq/0.10.0"]);
+
+// Six reads of different lengths (bp) and qualities (Q)
+const lengths = [150, 400, 900, 1500, 2500, 6000];
+const qualities = [28, 9, 6, 13, 21, 36];
+await CLI.mount({
+	name: "reads.fq",
+	data: lengths.map((length, i) => `@read${i + 1} length=${length} quality=${qualities[i]}\n${"ACGT".repeat(length).slice(0, length)}\n+\n${String.fromCharCode(33 + qualities[i]).repeat(length)}\n`).join("")
+});
+
+// Summary statistics, with the tables of reads above each length and quality threshold
+document.getElementById("stats").textContent = await CLI.exec("nanoq -i reads.fq -s -vv");
+
+// Keep the reads of at least 500 bp and Q10, and report the statistics of those as JSON
+document.getElementById("json").textContent = await CLI.exec("nanoq -i reads.fq -l 500 -q 10 -o filtered.fq -s --json");
+document.getElementById("filtered").textContent = (await CLI.cat("filtered.fq")).match(/^@read.*/gm).join("\n");
+</script>
+
+<h4>Output of <code>nanoq -i reads.fq -s -vv</code>:</h4>
+<pre id="stats">Loading...</pre>
+
+<h4>Reads in <code>filtered.fq</code> after <code>nanoq -i reads.fq -l 500 -q 10 -o filtered.fq -s --json</code>:</h4>
+<pre id="filtered">Loading...</pre>
+
+<h4>Statistics of the reads that passed:</h4>
+<pre id="json">Loading...</pre>

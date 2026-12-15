@@ -1,0 +1,42 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["yacrd/1.0.0"]);
+
+// All-vs-all overlaps of 6 reads in PAF, as minimap2 writes them, and the reads.
+// read4 joins two unrelated regions (no read spans its bases 45-55) and most of read6 overlaps nothing
+await CLI.mount([
+	{ name: "overlaps.paf", data: `read1\t50\t10\t50\t+\tread2\t60\t0\t40\t40\t40\t255
+read1\t50\t0\t30\t+\tread3\t50\t20\t50\t30\t30\t255
+read2\t60\t15\t60\t+\tread4\t100\t0\t45\t45\t45\t255
+read4\t100\t55\t100\t+\tread5\t75\t0\t45\t45\t45\t255
+read5\t75\t40\t75\t+\tread6\t200\t0\t35\t35\t35\t255
+` },
+	{ name: "reads.fa", data: `>read1
+ATACACGTCAGCACGAAACTTGTTGGCCCAGTGTGAATCGCTTAAGGGTT
+>read2
+GCACGAAACTTGTTGGCCCAGTGTGAATCGCTTAAGGGTTAAGTAAGTGTGATGCATACG
+>read3
+GCTAAAGACAATTACATAACATACACGTCAGCACGAAACTTGTTGGCCCA
+>read4
+GCCCAGTGTGAATCGCTTAAGGGTTAAGTAAGTGTGATGCATACGCCTTTACTTGGACACTCGCTATGAATCTCTGATTTACCCACTCTGCCAAACTCCA
+>read5
+GACACTCGCTATGAATCTCTGATTTACCCACTCTGCCAAACTCCAGCGCGGTCAGTTCCATCACCCTAAGTAACC
+>read6
+CTCCAGCGCGGTCAGTTCCATCACCCTAAGTAACCGAATAATGCGTTCGCTCTATTGACTACGACGCGCTCATTCCCTTGTCGGAGAGTTATGGAACAAGGACGCTGTCTGAGACTAGAAGACAGATAGTGCACACGACCGGCGTCGGAGAAACTCTATTTGCCGCCTGACAAGTCAATGCGATCCGTAGGGGCAGCGCA
+` }
+]);
+
+// Report each read's type, length and uncovered regions (length,start,end)
+await CLI.exec("yacrd -i overlaps.paf -o report.yacrd");
+document.getElementById("report").textContent = await CLI.cat("report.yacrd");
+
+// Also cut the uncovered regions out of the reads: read4 is split in two and read6 is removed
+await CLI.exec("yacrd -i overlaps.paf -o report.yacrd scrubb -i reads.fa -o reads.scrubb.fa");
+document.getElementById("scrubb").textContent = await CLI.cat("reads.scrubb.fa");
+</script>
+
+<h4>Contents of <code>report.yacrd</code>:</h4>
+<pre id="report">Loading...</pre>
+
+<h4>Contents of <code>reads.scrubb.fa</code> after <code>yacrd scrubb</code>:</h4>
+<pre id="scrubb">Loading...</pre>

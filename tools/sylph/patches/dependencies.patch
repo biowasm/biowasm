@@ -1,0 +1,65 @@
+--- a/needletail-0.5.1/Cargo.toml
++++ b/needletail-0.5.1/Cargo.toml
+@@ -43,7 +43,6 @@
+ 
+ [lib]
+ crate-type = [
+-    "cdylib",
+     "rlib",
+ ]
+ bench = false
+--- a/rand-0.8.7/src/distributions/uniform.rs
++++ b/rand-0.8.7/src/distributions/uniform.rs
+@@ -573,7 +573,7 @@
+ uniform_int_impl! { u16, u16, u32 }
+ uniform_int_impl! { u32, u32, u32 }
+ uniform_int_impl! { u64, u64, u64 }
+-uniform_int_impl! { usize, usize, usize }
++uniform_int_impl! { usize, u32, u64 }
+ uniform_int_impl! { u128, u128, u128 }
+ 
+ impl SampleUniform for char {
+--- a/rand-0.8.7/src/rngs/mod.rs
++++ b/rand-0.8.7/src/rngs/mod.rs
+@@ -102,7 +102,7 @@
+ pub mod mock; // Public so we don't export `StepRng` directly, making it a bit
+               // more clear it is intended for testing.
+ 
+-#[cfg(all(feature = "small_rng", target_pointer_width = "64"))]
++#[cfg(feature = "small_rng")]
+ mod xoshiro256plusplus;
+ #[cfg(all(feature = "small_rng", not(target_pointer_width = "64")))]
+ mod xoshiro128plusplus;
+--- a/rand-0.8.7/src/rngs/small.rs
++++ b/rand-0.8.7/src/rngs/small.rs
+@@ -13,7 +13,7 @@
+ #[cfg(target_pointer_width = "64")]
+ type Rng = super::xoshiro256plusplus::Xoshiro256PlusPlus;
+ #[cfg(not(target_pointer_width = "64"))]
+-type Rng = super::xoshiro128plusplus::Xoshiro128PlusPlus;
++type Rng = super::xoshiro256plusplus::Xoshiro256PlusPlus;
+ 
+ /// A small-state, fast non-crypto PRNG
+ ///
+--- a/rayon-core-1.13.0/src/lib.rs
++++ b/rayon-core-1.13.0/src/lib.rs
+@@ -275,7 +275,7 @@
+     /// will return an error. An `Ok` result indicates that this
+     /// is the first initialization of the thread pool.
+     pub fn build_global(self) -> Result<(), ThreadPoolBuildError> {
+-        let registry = registry::init_global_registry(self)?;
++        let registry = registry::global_registry();
+         registry.wait_until_primed();
+         Ok(())
+     }
+--- a/simple_logger-3.0.0/src/lib.rs
++++ b/simple_logger-3.0.0/src/lib.rs
+@@ -331,7 +331,7 @@
+             .map(|lvl| lvl.max(self.default_level))
+             .unwrap_or(self.default_level);
+         log::set_max_level(max_level);
+-        log::set_boxed_logger(Box::new(self))?;
++        log::set_boxed_logger(Box::new(self.with_level(LevelFilter::Trace).with_colors(false))).ok();
+         Ok(())
+     }
+ }

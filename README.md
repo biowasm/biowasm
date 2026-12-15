@@ -7,10 +7,68 @@
 
 A repository of genomics tools, compiled from C, C++, Rust, Go and Nim to WebAssembly so they can run in a web browser.
 
-## Getting started
+The tools are pre-compiled and hosted on a free CDN, so you don't need a server to use them.
 
-* [Documentation](https://biowasm.com/documentation)
-* [List of supported packages](https://biowasm.com/cdn)
+## Quickstart
+
+Run `samtools` in the browser:
+
+```html
+<!-- samtools.html -->
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+// Download samtools from the biowasm CDN
+const CLI = await new Aioli(["samtools/1.25"]);
+
+// Run it as you would on the command line
+const output = await CLI.exec("samtools view -H /samtools/examples/toy.sam");
+document.getElementById("output").innerText = output;
+</script>
+
+<pre id="output">Loading...</pre>
+```
+
+To run a tool on a file the user selects, mount it first. Mounting does not load the file into memory, so large BAM files work:
+
+```html
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["samtools/1.25"]);
+
+document.getElementById("myfile").addEventListener("change", async evt => {
+	// CLI.mount returns the path of each mounted file
+	const paths = await CLI.mount(evt.target.files);
+	const output = await CLI.exec(`samtools view -H ${paths[0]}`);
+	document.getElementById("output").innerText = output;
+});
+</script>
+
+<input id="myfile" type="file">
+<pre id="output"></pre>
+```
+
+Aioli is also on npm:
+
+```bash
+npm install @biowasm/aioli
+```
+
+```js
+import Aioli from "@biowasm/aioli";
+
+// Load several tools at once; they share one virtual file system
+const CLI = await new Aioli(["samtools/1.25", "seqtk/1.4"]);
+```
+
+See the [documentation](https://biowasm.com/documentation) for mounting URLs, running multiple tools and hosting the files yourself.
+
+## Supported tools
+
+Each tool has a page with its versions and a runnable example at `https://biowasm.com/cdn/v3/<tool>`, e.g. [samtools](https://biowasm.com/cdn/v3/samtools).
+
+`amrfinderplus`, `ASTER`, `autocycler`, `bcftools`, `bedder`, `bedtools`, `bhtsne`, `bigtools`, `blast`, `bowtie2`, `bwa`, `cawlign`, `chopper`, `coreutils`, `coverm`, `cramino`, `csvtk`, `deacon`, `diamond`, `fastp`, `fasttree`, `ferro-hgvs`, `fgumi`, `finch`, `findutils`, `fpa`, `fq`, `gawk`, `gfaffix`, `gfatools`, `gffread`, `goalign`, `goleft`, `gotree`, `grep`, `hmmer`, `htslib`, `hyphy`, `infernal`, `ivar`, `jq`, `kalign`, `kentutils`, `lastz`, `libarchive`, `lsd2`, `mafft`, `mash`, `minibwa`, `minimap2`, `modbam2bed`, `modkit`, `mosdepth`, `mummer4`, `muscle`, `nanoq`, `nextclade`, `panacus`, `perbase`, `polypolish`, `rammap`, `rasusa`, `salmon`, `samtools`, `sed`, `seq-align`, `seqfu`, `seqkit`, `seqtk`, `seqwish`, `skani`, `slivar`, `somalier`, `ssw`, `strling`, `sylph`, `tidk`, `tn93`, `tree`, `trim-galore`, `varlociraptor`, `vcfanno`, `vcfbub`, `vidjil-algo`, `ViralConsensus`, `wgsim`, `yacrd`
+
+Most tools also have a WASI build that runs outside the browser with `wasmtime`.
 
 ## Who uses biowasm?    
 

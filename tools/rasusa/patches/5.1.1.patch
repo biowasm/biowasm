@@ -1,0 +1,128 @@
+diff --git a/src/fastx.rs b/src/fastx.rs
+index c7c1ef9..67022ab 100644
+--- a/src/fastx.rs
++++ b/src/fastx.rs
+@@ -341,7 +341,7 @@ impl RecordSource for Fastx {
+         nb_reads_keep: usize,
+         write_to: &mut dyn Write,
+         encoding: OutputEncoding,
+-    ) -> Result<usize, FastxError> {
++    ) -> Result<u64, FastxError> {
+         // Callers never ask a FASTA/Q source for alignment-format output (`Reads::run` rejects
+         // that combination before any `RecordSource` is touched), so this is the only branch
+         // this impl needs to handle.
+@@ -364,7 +364,7 @@ impl RecordSource for Fastx {
+             match record {
+                 Err(source) => return Err(FastxError::ParseError { source }),
+                 Ok(rec) if read_idx < reads_to_keep.len() && reads_to_keep[read_idx] => {
+-                    total_len += rec.num_bases();
++                    total_len += rec.num_bases() as u64;
+                     crate::record::write_fastx_record(
+                         write_to,
+                         rec.id(),
+diff --git a/src/main.rs b/src/main.rs
+index 5a7d109..459bcc0 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -16,10 +16,11 @@ fn main() -> Result<()> {
+     };
+     let mut log_builder = Builder::new();
+     log_builder
+-        .filter(None, log_lvl)
++        .filter(None, LevelFilter::Debug)
+         .format_module_path(false)
+         .format_target(false)
+-        .init();
++        .try_init().ok();
++    log::set_max_level(log_lvl);
+ 
+     debug!("{:?}", args);
+ 
+diff --git a/src/reads.rs b/src/reads.rs
+index 4980c96..0054dec 100644
+--- a/src/reads.rs
++++ b/src/reads.rs
+@@ -549,7 +549,7 @@ impl Reads {
+                 }
+             };
+ 
+-            if self.strict && n as usize > total_reads {
++            if self.strict && n > total_reads as u64 {
+                 return Err(anyhow::anyhow!(
+                     "Requested number of reads ({}) is more than the input ({})",
+                     n,
+diff --git a/src/source.rs b/src/source.rs
+index 55942fa..b996629 100644
+--- a/src/source.rs
++++ b/src/source.rs
+@@ -23,7 +23,7 @@ pub trait RecordSource {
+         nb_reads_keep: usize,
+         write_to: &mut dyn Write,
+         encoding: OutputEncoding,
+-    ) -> Result<usize, FastxError>;
++    ) -> Result<u64, FastxError>;
+ }
+ 
+ pub struct AlignmentSource {
+@@ -368,7 +368,7 @@ impl RecordSource for AlignmentSource {
+         nb_reads_keep: usize,
+         write_to: &mut dyn Write,
+         encoding: OutputEncoding,
+-    ) -> Result<usize, FastxError> {
++    ) -> Result<u64, FastxError> {
+         let mut reader = build_alignment_reader(&self.path, self.threads)
+             .map_err(|source| FastxError::AlignmentReadError { source })?;
+ 
+@@ -410,7 +410,7 @@ impl RecordSource for AlignmentSource {
+                     let current_idx = indexer.index_for(&*record, flags);
+ 
+                     if current_idx < reads_to_keep.len() && reads_to_keep[current_idx] {
+-                        total_len += record.sequence().len();
++                        total_len += record.sequence().len() as u64;
+                         writer
+                             .write_record(&header, &record)
+                             .map_err(|source| FastxError::AlignmentReadError { source })?;
+@@ -435,7 +435,7 @@ impl RecordSource for AlignmentSource {
+                 let current_idx = indexer.index_for(&*record, flags);
+ 
+                 if current_idx < reads_to_keep.len() && reads_to_keep[current_idx] {
+-                    total_len += record.sequence().len();
++                    total_len += record.sequence().len() as u64;
+ 
+                     let name = record.name().map(|n| n.as_ref()).unwrap_or(&b"*"[..]);
+                     let seq: Vec<u8> = record.sequence().iter().collect();
+diff --git a/src/subsampler.rs b/src/subsampler.rs
+index 2b8df3c..e29a94e 100644
+--- a/src/subsampler.rs
++++ b/src/subsampler.rs
+@@ -92,7 +92,7 @@ impl SubSampler {
+                 nb_reads_to_keep
+             }
+             SubsampleMode::ByReads(n_reads) => {
+-                let nb_reads_to_keep = (n_reads as usize).min(total_reads);
++                let nb_reads_to_keep = n_reads.min(total_reads as u64) as usize;
+                 if nb_reads_to_keep == total_reads {
+                     to_keep.fill(true);
+                 } else {
+diff --git a/src/threading.rs b/src/threading.rs
+index 4d9f9ca..d9527c2 100644
+--- a/src/threading.rs
++++ b/src/threading.rs
+@@ -63,7 +63,7 @@ fn looks_bgzf_compressed(file: &mut File) -> io::Result<bool> {
+ pub fn build_alignment_reader(path: &Path, threads: NonZeroUsize) -> io::Result<AlignmentReader> {
+     let mut file = File::open(path)?;
+ 
+-    let use_multithreaded_bam = threads.get() > 1
++    let use_multithreaded_bam = false
+         && infer_format_from_path(path) == Some(Format::Bam)
+         && looks_bgzf_compressed(&mut file)?;
+ 
+@@ -86,7 +86,7 @@ pub fn build_alignment_writer(
+     format: Format,
+     threads: NonZeroUsize,
+ ) -> io::Result<AlignmentWriter> {
+-    if threads.get() > 1 && format == Format::Bam {
++    if false && format == Format::Bam {
+         ensure_global_thread_pool(threads);
+         let encoder = bgzf::io::MultithreadedWriter::new(sink);
+         alignment::io::writer::Builder::default()

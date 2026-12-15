@@ -1,0 +1,41 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["gfaffix/0.2.2"], { printInterleaved: false });
+
+// A bubble whose two branches (nodes 2 and 3) both start with GCAT and end with TT
+const graph = `H\tVN:Z:1.0
+S\t1\tACGT
+S\t2\tGCATAGATT
+S\t3\tGCATTAGTT
+S\t4\tTTCTCA
+L\t1\t+\t2\t+\t0M
+L\t1\t+\t3\t+\t0M
+L\t2\t+\t4\t+\t0M
+L\t3\t+\t4\t+\t0M
+P\tref\t1+,2+,4+\t*
+P\talt\t1+,3+,4+\t*
+`;
+await CLI.mount([{ name: "graph.gfa", data: graph }]);
+document.getElementById("before").textContent = graph;
+
+// Collapse the shared prefix and suffix into one node each, and check that the walks still spell the same sequences
+const refined = await CLI.exec("gfaffix graph.gfa --check_transformation --output_transformation transformation.tsv");
+document.getElementById("after").textContent = refined.stdout;
+document.getElementById("transformation").textContent = await CLI.cat("transformation.tsv");
+
+// List the affixes that were found (the suffix TT is reported as the prefix AA of the other strand), and write the graph to a file
+await CLI.exec("gfaffix graph.gfa --output_affixes affixes.tsv --output_refined refined.gfa");
+document.getElementById("affixes").textContent = await CLI.cat("affixes.tsv");
+</script>
+
+<h4>Graph before:</h4>
+<pre id="before">Loading...</pre>
+
+<h4>Output of <code>gfaffix graph.gfa</code>:</h4>
+<pre id="after">Loading...</pre>
+
+<h4>Walk that replaces each original node (<code>--output_transformation</code>):</h4>
+<pre id="transformation">Loading...</pre>
+
+<h4>Shared affixes (<code>--output_affixes</code>):</h4>
+<pre id="affixes">Loading...</pre>

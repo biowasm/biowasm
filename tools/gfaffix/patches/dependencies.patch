@@ -1,0 +1,133 @@
+--- a/gfa-0.10.1/Cargo.toml
++++ b/gfa-0.10.1/Cargo.toml
+@@ -50,9 +50,6 @@
+ [dependencies.lazy_static]
+ version = "1.4.0"
+ 
+-[dependencies.memmap]
+-version = "0.7"
+-
+ [dependencies.nom]
+ version = "5"
+ 
+--- a/gfa-0.10.1/src/lib.rs
++++ b/gfa-0.10.1/src/lib.rs
+@@ -1,7 +1,6 @@
+ pub mod cigar;
+ pub mod gafpaf;
+ pub mod gfa;
+-pub mod mmap;
+ pub mod optfields;
+ pub mod parser;
+ pub mod writer;
+--- a/rustc-hash-2.1.4/src/lib.rs
++++ b/rustc-hash-2.1.4/src/lib.rs
+@@ -63,7 +63,7 @@
+ #[cfg_attr(not(feature = "nightly"), derive(Default))]
+ #[cfg_attr(feature = "nightly", derive_const(Default))]
+ pub struct FxHasher {
+-    hash: usize,
++    hash: u64,
+ }
+ 
+ // One might view a polynomial hash
+@@ -75,15 +75,12 @@
+ // constant that was found to be good for a MCG in:
+ //     "Computationally Easy, Spectrally Good Multipliers for Congruential
+ //     Pseudorandom Number Generators" by Guy Steele and Sebastiano Vigna.
+-#[cfg(target_pointer_width = "64")]
+-const K: usize = 0xf1357aea2e62a9c5;
+-#[cfg(target_pointer_width = "32")]
+-const K: usize = 0x93d765dd;
++const K: u64 = 0xf1357aea2e62a9c5;
+ 
+ impl FxHasher {
+     /// Creates a `fx` hasher with a given seed.
+     pub const fn with_seed(seed: usize) -> FxHasher {
+-        FxHasher { hash: seed }
++        FxHasher { hash: seed as u64 }
+     }
+ 
+     /// Creates a default `fx` hasher.
+@@ -95,7 +92,7 @@
+ impl FxHasher {
+     #[inline]
+     fn add_to_hash(&mut self, i: usize) {
+-        self.hash = self.hash.wrapping_add(i).wrapping_mul(K);
++        self.hash = self.hash.wrapping_add(i as u64).wrapping_mul(K);
+     }
+ }
+ 
+@@ -123,9 +120,7 @@
+ 
+     #[inline]
+     fn write_u64(&mut self, i: u64) {
+-        self.add_to_hash(i as usize);
+-        #[cfg(target_pointer_width = "32")]
+-        self.add_to_hash((i >> 32) as usize);
++        self.hash = self.hash.wrapping_add(i).wrapping_mul(K);
+     }
+ 
+     #[inline]
+@@ -174,10 +169,7 @@
+         // covers both small tables and large ones, so we xor the hash with
+         // itself rotated by 15 bits, putting both top and bottom bits low.
+ 
+-        #[cfg(target_pointer_width = "64")]
+         let hash = self.hash.rotate_left(26);
+-        #[cfg(target_pointer_width = "32")]
+-        let hash = self.hash.rotate_left(15) ^ self.hash;
+ 
+         hash as u64
+ 
+--- a/succinct-0.5.2/src/bit_vec/bit_vector.rs
++++ b/succinct-0.5.2/src/bit_vec/bit_vector.rs
+@@ -1,7 +1,7 @@
+ use std::fmt;
+ 
+ #[cfg(target_pointer_width = "32")]
+-use num::ToPrimitive;
++use num_traits::ToPrimitive;
+ 
+ use internal::vector_base::{VectorBase, self};
+ use space_usage::SpaceUsage;
+--- a/succinct-0.5.2/src/internal/vector_base.rs
++++ b/succinct-0.5.2/src/internal/vector_base.rs
+@@ -1,7 +1,7 @@
+ #![allow(dead_code)]
+ 
+ #[cfg(target_pointer_width = "32")]
+-use num::ToPrimitive;
++use num_traits::ToPrimitive;
+ 
+ use bit_vec::{BitVec, BitVecMut};
+ use space_usage::SpaceUsage;
+@@ -380,7 +380,7 @@
+ 
+     #[inline]
+     fn count(self) -> usize {
+-        self.len()
++        self.size_hint().0
+     }
+ 
+     #[inline]
+--- a/succinct-0.5.2/src/rank/rank9.rs
++++ b/succinct-0.5.2/src/rank/rank9.rs
+@@ -30,7 +30,7 @@
+         debug_assert!(t < 8);
+ 
+         let t = t.wrapping_sub(1);
+-        let shift = t.wrapping_add(t >> 60 & 8) * 9;
++        let shift = t.wrapping_add(t >> (usize::BITS - 4) & 8) * 9;
+         self.0 >> shift & 0x1FF
+     }
+ 
+@@ -38,7 +38,7 @@
+         debug_assert!(t < 8);
+ 
+         let t = t.wrapping_sub(1);
+-        let shift = t.wrapping_add(t >> 60 & 8) * 9;
++        let shift = t.wrapping_add(t >> (usize::BITS - 4) & 8) * 9;
+ 
+         let old_part = self.0 & !(0x1FF << shift);
+         let new_part = (value & 0x1FF) << shift;

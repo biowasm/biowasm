@@ -1,3 +1,16 @@
+diff --git a/modkit-core/Cargo.toml b/modkit-core/Cargo.toml
+index 881c7d8..8559498 100644
+--- a/modkit-core/Cargo.toml
++++ b/modkit-core/Cargo.toml
+@@ -13,7 +13,7 @@ path = "src/lib.rs"
+ [dependencies]
+ ansi_term = "0.12.1"
+ anyhow = "1.0.68"
+-bigtools = "0.5.6"
++bigtools = { version = "0.5.6", default-features = false, features = ["read", "write"] }
+ bio = "1.0.0"
+ bitvec = "1.0.1"
+ charming = "0.3.1"
 diff --git a/modkit-core/src/bedmethyl_util/subcommands.rs b/modkit-core/src/bedmethyl_util/subcommands.rs
 index 96cf1b5..8ca3c64 100644
 --- a/modkit-core/src/bedmethyl_util/subcommands.rs
@@ -11,6 +24,74 @@ index 96cf1b5..8ca3c64 100644
              .worker_threads(self.nthreads)
              .build()?;
  
+diff --git a/modkit-core/src/dmr/subcommands.rs b/modkit-core/src/dmr/subcommands.rs
+index 66658e1..4eed4af 100644
+--- a/modkit-core/src/dmr/subcommands.rs
++++ b/modkit-core/src/dmr/subcommands.rs
+@@ -1347,11 +1347,11 @@ impl EntryDmrIsoform {
+         multi_progress
+             .suspend(|| info!("workers staged, starting processing.."));
+ 
+-        let source_thread = std::thread::spawn({
++        let source_thread = crate::util::spawn({
+             let results_handle = results_tx.clone();
+             move || {
+                 let get_mem = || -> Result<GeneIsoformDmr, ()> {
+-                    match empties_rx.recv() {
++                    match empties_rx.try_recv().or_else(|_| Ok::<_, ()>(GeneIsoformDmr::empty())) {
+                         Ok(mem) => Ok(mem),
+                         Err(_) => Err(()),
+                     }
+@@ -1377,7 +1377,7 @@ impl EntryDmrIsoform {
+         for mut worker_state in workers {
+             let jobs_rx = jobs_rx.clone();
+             let results_tx = results_tx.clone();
+-            handles.push(std::thread::spawn(move || {
++            handles.push(crate::util::spawn(move || {
+                 while let Ok((seq, gene, mem)) = jobs_rx.recv() {
+                     let out = worker_state.process_gene::<6>(mem, gene);
+                     if results_tx.send((seq, out)).is_err() {
+@@ -1389,7 +1389,7 @@ impl EntryDmrIsoform {
+         drop(results_tx);
+         drop(jobs_rx);
+ 
+-        let aggregator = std::thread::spawn(move || {
++        let aggregator = crate::util::spawn(move || {
+             let mut next_seq = 0usize;
+             let mut buffer: BTreeMap<usize, MkResult<GeneIsoformDmr>> =
+                 BTreeMap::new();
+@@ -1736,11 +1736,11 @@ impl EntryGeneTx {
+         multi_progress
+             .suspend(|| info!("workers staged, starting processing.."));
+ 
+-        let source_thread = std::thread::spawn({
++        let source_thread = crate::util::spawn({
+             let results_handle = results_tx.clone();
+             move || {
+                 let get_mem = || -> Result<GeneTxDmr, ()> {
+-                    match empties_rx.recv() {
++                    match empties_rx.try_recv().or_else(|_| Ok::<_, ()>(GeneTxDmr::empty())) {
+                         Ok(mem) => Ok(mem),
+                         Err(_) => Err(()),
+                     }
+@@ -1765,7 +1765,7 @@ impl EntryGeneTx {
+         for mut worker_state in workers {
+             let jobs_rx = jobs_rx.clone();
+             let results_tx = results_tx.clone();
+-            handles.push(std::thread::spawn(move || {
++            handles.push(crate::util::spawn(move || {
+                 while let Ok((seq, gene, mem)) = jobs_rx.recv() {
+                     let out = worker_state.process_gene::<6>(mem, gene);
+                     if results_tx.send((seq, out)).is_err() {
+@@ -1777,7 +1777,7 @@ impl EntryGeneTx {
+         drop(results_tx);
+         drop(jobs_rx);
+ 
+-        let aggregator = std::thread::spawn(move || {
++        let aggregator = crate::util::spawn(move || {
+             let mut next_seq = 0usize;
+             let mut buffer: BTreeMap<usize, MkResult<GeneTxDmr>> =
+                 BTreeMap::new();
 diff --git a/modkit-core/src/extract/subcommand.rs b/modkit-core/src/extract/subcommand.rs
 index 42b4d6e..28464d0 100644
 --- a/modkit-core/src/extract/subcommand.rs
@@ -64,7 +145,7 @@ index 551cb7e..0792ed4 100644
              let contigs = if let Some(ctg) = contig {
                  let contig_length = ref_seqs_reader
 diff --git a/modkit-core/src/pileup/subcommand.rs b/modkit-core/src/pileup/subcommand.rs
-index 4503f99..756fb0c 100644
+index 4503f99..8f52baa 100644
 --- a/modkit-core/src/pileup/subcommand.rs
 +++ b/modkit-core/src/pileup/subcommand.rs
 @@ -1549,7 +1549,7 @@ impl ModBamPileup {
@@ -85,16 +166,17 @@ index 4503f99..756fb0c 100644
                          Ok(mem) => Ok(mem),
                          Err(_) => Err(()),
                      }
-@@ -1592,7 +1592,7 @@ impl ModBamPileup {
+@@ -1588,6 +1588,9 @@ impl ModBamPileup {
+             }
+         });
+ 
++        // No threads here: the first worker takes each job when the loop below asks for its result
++        let (mut worker, jobs) = (workers.remove(0), jobs_rx.clone());
++        workers.clear();
+         let mut handles = Vec::with_capacity(workers.len());
          for mut worker_state in workers {
              let jobs_rx = jobs_rx.clone();
-             let results_tx = results_tx.clone();
--            handles.push(std::thread::spawn(move || {
-+            handles.push(crate::util::spawn(move || {
-                 while let Ok((seq, item, mem)) = jobs_rx.recv() {
-                     let out = worker_state.process(item, mem);
-                     // If collector disappeared, we can exit.
-@@ -1605,7 +1605,7 @@ impl ModBamPileup {
+@@ -1605,7 +1608,7 @@ impl ModBamPileup {
          drop(results_tx);
          drop(jobs_rx);
  
@@ -103,6 +185,15 @@ index 4503f99..756fb0c 100644
              let mut next_seq = 0usize;
              let mut buffer: BTreeMap<usize, anyhow::Result<ModBasePileup2>> =
                  BTreeMap::new();
+@@ -1623,7 +1626,7 @@ impl ModBamPileup {
+             drop(records_tx);
+         });
+ 
+-        for result in records_rx.into_iter() {
++        for result in jobs.into_iter().map(|(_, item, mem)| worker.process(item, mem)) {
+             match result {
+                 Ok(mod_base_pileup) => {
+                     tid_progress.inc(mod_base_pileup.interval_width as u64);
 diff --git a/modkit-core/src/repair_tags.rs b/modkit-core/src/repair_tags.rs
 index 3aa8f2a..21cfbca 100644
 --- a/modkit-core/src/repair_tags.rs
@@ -172,32 +263,69 @@ index a0080af..1325f8d 100644
                  let result = worker.process(chrom_coords, mem);
                  if snd_results.send(result).is_err() {
 diff --git a/modkit-core/src/util.rs b/modkit-core/src/util.rs
-index 7323a1a..06d3ee7 100644
+index 7323a1a..71a8015 100644
 --- a/modkit-core/src/util.rs
 +++ b/modkit-core/src/util.rs
-@@ -45,6 +45,17 @@ pub(crate) const DEFAULT_NUM_READS: usize = 10_042;
+@@ -45,6 +45,13 @@ pub(crate) const DEFAULT_NUM_READS: usize = 10_042;
  pub const TAB: char = '\t';
  pub const MISSING_SYMBOL: &'static str = ".";
  
 +/// Stands in for `std::thread::spawn`, since threads cannot start here: runs `f` right away
-+pub(crate) fn spawn<T>(f: impl FnOnce() -> T) -> JoinHandle<T> {
-+    JoinHandle(f())
-+}
-+pub(crate) struct JoinHandle<T>(T);
++pub fn spawn<T>(f: impl FnOnce() -> T) -> JoinHandle<T> { JoinHandle(f()) }
++pub struct JoinHandle<T>(T);
 +impl<T> JoinHandle<T> {
-+    pub(crate) fn join(self) -> std::thread::Result<T> {
-+        Ok(self.0)
-+    }
++    pub fn join(self) -> std::thread::Result<T> { Ok(self.0) }
 +}
 +
  pub(crate) fn create_out_directory<T: AsRef<std::ffi::OsStr>>(
      raw_path: T,
  ) -> anyhow::Result<()> {
+diff --git a/modkit-core/src/validate/subcommand.rs b/modkit-core/src/validate/subcommand.rs
+index 119aa3e..3d7879b 100644
+--- a/modkit-core/src/validate/subcommand.rs
++++ b/modkit-core/src/validate/subcommand.rs
+@@ -925,14 +925,14 @@ impl ValidateFromModBam {
+         let mut bam_path_to_bed_indices: HashMap<PathBuf, Vec<usize>> =
+             HashMap::new();
+         for bam_and_bed in self.bam_and_bed.chunks(2) {
+-            let bam_path = &bam_and_bed[0].canonicalize().map_err(|e| {
++            let bam_path = &std::path::absolute(&bam_and_bed[0]).map_err(|e| {
+                 anyhow::anyhow!(
+                     "Cannot resolve BAM path, {}: {}",
+                     bam_and_bed[0].display(),
+                     e
+                 )
+             })?;
+-            let bed_path = &bam_and_bed[1].canonicalize().map_err(|e| {
++            let bed_path = &std::path::absolute(&bam_and_bed[1]).map_err(|e| {
+                 anyhow::anyhow!(
+                     "Cannot resolve BED path, {}: {}",
+                     bam_and_bed[1].display(),
 diff --git a/modkit-core/src/writers.rs b/modkit-core/src/writers.rs
-index e1b16e9..7ec41ca 100644
+index e1b16e9..20c043b 100644
 --- a/modkit-core/src/writers.rs
 +++ b/modkit-core/src/writers.rs
-@@ -1420,7 +1420,7 @@ where
+@@ -19,7 +19,18 @@ use charming::{Chart, HtmlRenderer};
+ use crossbeam_channel::Sender;
+ use derive_new::new;
+ use gzp::deflate::Bgzf;
+-use gzp::par::compress::{ParCompress, ParCompressBuilder};
++// No threads here: these stand in for gzp's ParCompress and compress on the calling thread
++pub struct ParCompress<F>(gzp::BgzfSyncWriter<File>, F);
++impl<F> Write for ParCompress<F> {
++    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> { self.0.write(buf) }
++    fn flush(&mut self) -> std::io::Result<()> { self.0.flush() }
++}
++struct ParCompressBuilder<F>(F);
++impl ParCompressBuilder<Bgzf> {
++    fn new() -> Self { Self(Bgzf {}) }
++    fn num_threads(self, _: usize) -> Option<Self> { Some(self) }
++    fn from_writer(self, file: File) -> ParCompress<Bgzf> { ParCompress(gzp::BgzfSyncWriter::new(file, gzp::Compression::new(3)), self.0) }
++}
+ use indicatif::{MultiProgress, ProgressBar};
+ use itertools::Itertools;
+ use log::{debug, info, warn};
+@@ -1420,7 +1431,7 @@ where
  
          // TODO: make the "buff"s part of the object.
          std::thread::scope(|scope| {
@@ -206,7 +334,7 @@ index e1b16e9..7ec41ca 100644
                  let mut buff = Cursor::new(vec![0u8; 1 << 20]);
                  for pfc in hp1.iter().filter(|x| x.is_valid()) {
                      format_feature_counts2(chrom_name, &mut buff, pfc, false)
-@@ -1434,7 +1434,7 @@ where
+@@ -1434,7 +1445,7 @@ where
                  let pos = buff.position() as usize;
                  self.hp1_writer.write(&buff.get_ref()[..pos]).unwrap();
              });
@@ -215,7 +343,7 @@ index e1b16e9..7ec41ca 100644
                  let mut buff = Cursor::new(vec![0u8; 1 << 20]);
                  for pfc in hp2.iter().filter(|x| x.is_valid()) {
                      format_feature_counts2(chrom_name, &mut buff, pfc, false)
-@@ -1448,7 +1448,7 @@ where
+@@ -1448,7 +1459,7 @@ where
                  let pos = buff.position() as usize;
                  self.hp2_writer.write(&buff.get_ref()[..pos]).unwrap();
              });
@@ -225,54 +353,96 @@ index e1b16e9..7ec41ca 100644
                  for pfc in combined_counts.iter().filter(|x| x.is_valid()) {
                      format_feature_counts2(&chrom_name, &mut buff, pfc, false)
 diff --git a/modkit-logging/src/lib.rs b/modkit-logging/src/lib.rs
-index 4a25b6c..8e05de9 100644
+index 4a25b6c..9b0cb64 100644
 --- a/modkit-logging/src/lib.rs
 +++ b/modkit-logging/src/lib.rs
-@@ -64,7 +64,11 @@ pub fn init_logging_smart(
-             .unwrap()
+@@ -89,7 +89,8 @@ pub fn init_tracing(
+     let guard = if let Some(fp) = log_fp {
+         let log_fh =
+             File::create(fp).context("failed to create output file")?;
+-        let (logfile_appender, guard) = tracing_appender::non_blocking(log_fh);
++        // No threads here: the log file is written on the calling thread
++        let (logfile_appender, guard) = (std::sync::Mutex::new(log_fh), None);
+ 
+         let file_layer = layer()
+             .json()
+@@ -100,7 +101,7 @@ pub fn init_tracing(
+             .with_filter(tracing::level_filters::LevelFilter::DEBUG)
+             .boxed();
+         layers.push(file_layer);
+-        Some(guard)
++        guard
+     } else {
+         None
      };
+diff --git a/ochm/Cargo.toml b/ochm/Cargo.toml
+index d9fdce9..f34dfc3 100644
+--- a/ochm/Cargo.toml
++++ b/ochm/Cargo.toml
+@@ -5,7 +5,7 @@ edition = "2021"
  
--    let handle = log4rs::init_config(config).expect("failed to init logging");
-+    // main() runs repeatedly in one instance, and the logger can only be installed once
-+    static HANDLE: std::sync::OnceLock<Handle> = std::sync::OnceLock::new();
-+    let mut config = Some(config);
-+    let handle = HANDLE.get_or_init(|| log4rs::init_config(config.take().unwrap()).expect("failed to init logging")).clone();
-+    config.map(|config| handle.set_config(config));
-     let command_line = std::env::args().collect::<Vec<String>>().join(" ");
-     debug!("command line: {command_line}");
-     handle
-diff --git a/modkit/Cargo.toml b/modkit/Cargo.toml
-index 61c823c..34e9d94 100644
---- a/modkit/Cargo.toml
-+++ b/modkit/Cargo.toml
-@@ -12,7 +12,6 @@ itertools = "0.12.1"
- log = "0.4.0"
- mod_kit = { path = "../modkit-core" }
- modkit-logging = { path = "../modkit-logging" }
--ochm = { path = "../ochm" }
- rayon = "1.8.0"
- rust-htslib = "0.46.0"
- rustc-hash = "1.1.0"
-diff --git a/modkit/src/commands.rs b/modkit/src/commands.rs
-index c893d1e..4cb26e4 100644
---- a/modkit/src/commands.rs
-+++ b/modkit/src/commands.rs
-@@ -97,10 +97,6 @@ pub enum Commands {
-     #[clap(subcommand)]
-     #[command(name = "modbam", alias = "mb")]
-     ModBam(EntryModBam),
--    /// Identify regions of open chromatin based on exogenous 6mA signal
--    #[clap(subcommand)]
--    #[command(name = "open-chromatin", alias = "oc")]
--    OpenChromatin(ochm::subcommand::OpenChromatin),
-     #[command(hide = true)]
-     GenerateShellCompletions {
-         /// The shell to generate the completions for
-@@ -130,7 +126,6 @@ impl Commands {
-             Self::Stats(x) => x.run(),
-             Self::BedMethyl(x) => x.run(),
-             Self::ModBam(x) => x.run(),
--            Self::OpenChromatin(x) => x.run(),
-             Self::GenerateShellCompletions { shell } => {
-                 use clap::{CommandFactory as _, Parser};
+ [dependencies]
+ anyhow = "1.0.68"
+-burn = { version = "0.17.0", features = ["dataset", "ndarray"] }
++burn = { version = "0.17.0", default-features = false, features = ["std", "dataset", "ndarray"] }
+ clap = { version = "4.0.29", features = ["derive", "wrap_help"] }
+ csv = "1.3.0"
+ crossbeam = "0.8.2"
+diff --git a/ochm/src/subcommand.rs b/ochm/src/subcommand.rs
+index 9332328..859a6bd 100644
+--- a/ochm/src/subcommand.rs
++++ b/ochm/src/subcommand.rs
+@@ -293,7 +293,7 @@ impl EntryInference {
+         // step 1: get batches of genome ranges that can all asynchronously be
+         // run through the model
+         let (snd_reg, rcv_reg) = crossbeam::channel::bounded(10);
+-        let regions_handle = std::thread::spawn(move || {
++        let regions_handle = mod_kit::util::spawn(move || {
+             for message in range_feeder {
+                 snd_reg.send(message).unwrap()
+             }
+@@ -302,14 +302,14 @@ impl EntryInference {
  
+         // step 2: collect features for each region in the batch
+         let (snd_counts, rcv_counts) = crossbeam::channel::bounded(10);
+-        let features_handle = std::thread::spawn(move || {
++        let features_handle = mod_kit::util::spawn(move || {
+             feature_loader.run(rcv_reg, snd_counts);
+         });
+ 
+         // step 3: load the features onto the GPU
+         let (snd_features, rcv_features) = crossbeam::channel::bounded(10);
+         let batcher_device = device.clone();
+-        let batcher_handle = std::thread::spawn(move || {
++        let batcher_handle = mod_kit::util::spawn(move || {
+             loop {
+                 match rcv_counts.recv() {
+                     Ok(InferenceMessage::Work(counts)) => {
+@@ -346,7 +346,8 @@ impl EntryInference {
+         >(10);
+         let written_pb = mpb.add(get_ticker());
+         written_pb.set_message("records written");
+-        let write_handle = std::thread::spawn(move || {
++        // No threads here: the writer runs last, once inference has sent it everything
++        let mut write_handle = move || {
+             let mut acc = ProbMerger::new(filter_threshold);
+             loop {
+                 match rcv_infer.recv() {
+@@ -389,7 +390,7 @@ impl EntryInference {
+                     }
+                 }
+             }
+-        });
++        };
+ 
+         // step 4: inference, get the features loaded on the GPU, and get
+         // probabilities of open chrom
+@@ -422,7 +423,7 @@ impl EntryInference {
+         regions_handle.join().unwrap();
+         features_handle.join().unwrap();
+         batcher_handle.join().unwrap();
+-        write_handle.join().unwrap();
++        write_handle();
+ 
+         Ok(())
+     }

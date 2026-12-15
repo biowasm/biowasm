@@ -63,6 +63,20 @@
 			]
 		},
 		{
+			"name": "autocycler",
+			"url": "https://github.com/rrwick/Autocycler",
+			"programs": ["autocycler"],
+			"description": "Build consensus long-read bacterial genome assemblies from multiple input assemblies",
+			"language": "rust",
+			"categories": ["assembly"],
+			"versions": [
+				{
+					"version": "0.8.2",
+					"branch": "v0.8.2"
+				}
+			]
+		},
+		{
 			"name": "base",
 			"programs": ["base"],
 			"listed": false,
@@ -146,6 +160,20 @@
 			]
 		},
 		{
+			"name": "bigtools",
+			"url": "https://github.com/jackh726/bigtools",
+			"programs": ["bigtools"],
+			"description": "Read and write bigWig and bigBed files",
+			"language": "rust",
+			"categories": ["formats", "epigenomics"],
+			"versions": [
+				{
+					"version": "0.5.8",
+					"branch": "v0.5.8"
+				}
+			]
+		},
+		{
 			"name": "blast",
 			"url": "https://github.com/ncbi/ncbi-cxx-toolkit-public.git",
 			"programs": ["blastn", "blastp", "blastx", "tblastn", "tblastx", "makeblastdb", "blastdbcmd", "blast_formatter"],
@@ -205,6 +233,20 @@
 			]
 		},
 		{
+			"name": "chopper",
+			"url": "https://github.com/wdecoster/chopper",
+			"programs": ["chopper", "chopper-simd"],
+			"description": "Filter and trim long reads by quality, length and GC content",
+			"language": "rust",
+			"categories": ["quality-control"],
+			"versions": [
+				{
+					"version": "0.15.0",
+					"branch": "v0.15.0"
+				}
+			]
+		},
+		{
 			"name": "coreutils",
 			"url": "https://github.com/coreutils/coreutils.git",
 			"programs": ["basename", "cat", "comm", "cut", "date", "df", "dirname", "du", "echo", "env", "fold", "head", "join", "ls", "md5sum", "paste", "seq", "shuf", "sort", "tail", "tee", "tr", "uniq", "wc"],
@@ -232,6 +274,20 @@
 			]
 		},
 		{
+			"name": "cramino",
+			"url": "https://github.com/wdecoster/cramino",
+			"programs": ["cramino"],
+			"description": "Quality statistics for long-read BAM and CRAM files",
+			"language": "rust",
+			"categories": ["quality-control", "alignment"],
+			"versions": [
+				{
+					"version": "2.0.0",
+					"branch": "v2.0.0"
+				}
+			]
+		},
+		{
 			"name": "csvtk",
 			"url": "https://github.com/shenwei356/csvtk.git",
 			"programs": ["csvtk"],
@@ -242,6 +298,20 @@
 				{
 					"version": "0.39.0",
 					"branch": "v0.39.0"
+				}
+			]
+		},
+		{
+			"name": "deacon",
+			"url": "https://github.com/bede/deacon",
+			"programs": ["deacon"],
+			"description": "Fast FASTA/Q search and host depletion using minimizer comparison",
+			"language": "rust",
+			"categories": ["metagenomics", "quality-control"],
+			"versions": [
+				{
+					"version": "0.20.0",
+					"branch": "0.20.0"
 				}
 			]
 		},
@@ -294,6 +364,34 @@
 			]
 		},
 		{
+			"name": "ferro-hgvs",
+			"url": "https://github.com/fulcrumgenomics/ferro-hgvs",
+			"programs": ["ferro"],
+			"description": "HGVS variant nomenclature parser and normalizer",
+			"language": "rust",
+			"categories": ["variants"],
+			"versions": [
+				{
+					"version": "1.1.0",
+					"branch": "v1.1.0"
+				}
+			]
+		},
+		{
+			"name": "fgumi",
+			"url": "https://github.com/fulcrumgenomics/fgumi",
+			"programs": ["fgumi"],
+			"description": "Toolkit for UMI-tagged sequencing: extract, group, dedup and call consensus reads",
+			"language": "rust",
+			"categories": ["quality-control"],
+			"versions": [
+				{
+					"version": "0.9.0",
+					"branch": "v0.9.0"
+				}
+			]
+		},
+		{
 			"name": "finch",
 			"url": "https://github.com/onecodex/finch-rs",
 			"programs": ["finch"],
@@ -321,6 +419,20 @@
 			]
 		},
 		{
+			"name": "fpa",
+			"url": "https://github.com/natir/fpa",
+			"programs": ["fpa"],
+			"description": "Filter pairwise alignments (PAF/MHAP) from all-against-all long-read mapping",
+			"language": "rust",
+			"categories": ["alignment", "assembly"],
+			"versions": [
+				{
+					"version": "0.5.1",
+					"branch": "v0.5.1"
+				}
+			]
+		},
+		{
 			"name": "fq",
 			"url": "https://github.com/stjude-rust-labs/fq",
 			"programs": ["fq"],
@@ -344,6 +456,20 @@
 				{
 					"version": "5.1.0",
 					"branch": "gawk-5.1.0"
+				}
+			]
+		},
+		{
+			"name": "gfaffix",
+			"url": "https://github.com/marschall-lab/GFAffix",
+			"programs": ["gfaffix"],
+			"description": "Collapse walk-preserving shared affixes of nodes in pangenome GFA graphs",
+			"language": "rust",
+			"categories": ["assembly", "formats"],
+			"versions": [
+				{
+					"version": "0.2.2",
+					"branch": "0.2.2"
 				}
 			]
 		},
@@ -749,6 +875,20 @@
 			]
 		},
 		{
+			"name": "nanoq",
+			"url": "https://github.com/esteinig/nanoq",
+			"programs": ["nanoq"],
+			"description": "Fast quality filtering and summary statistics for nanopore reads",
+			"language": "rust",
+			"categories": ["quality-control"],
+			"versions": [
+				{
+					"version": "0.10.0",
+					"branch": "0.10.0"
+				}
+			]
+		},
+		{
 			"name": "nextclade",
 			"url": "https://github.com/nextstrain/nextclade",
 			"programs": ["nextclade"],
@@ -759,6 +899,20 @@
 				{
 					"version": "3.30.0",
 					"branch": "3.30.0"
+				}
+			]
+		},
+		{
+			"name": "panacus",
+			"url": "https://github.com/marschall-lab/panacus",
+			"programs": ["panacus"],
+			"description": "Pangenome growth, coverage and node/edge statistics from GFA pangenome graphs",
+			"language": "rust",
+			"categories": ["assembly", "variants"],
+			"versions": [
+				{
+					"version": "0.5.3",
+					"branch": "v0.5.3"
 				}
 			]
 		},
@@ -777,6 +931,20 @@
 			]
 		},
 		{
+			"name": "polypolish",
+			"url": "https://github.com/rrwick/Polypolish",
+			"programs": ["polypolish"],
+			"description": "Polish bacterial genome assemblies using all-per-read alignments of short reads",
+			"language": "rust",
+			"categories": ["assembly", "quality-control"],
+			"versions": [
+				{
+					"version": "0.7.1",
+					"branch": "v0.7.1"
+				}
+			]
+		},
+		{
 			"name": "rammap",
 			"url": "https://github.com/jwanglab/rammap",
 			"programs": ["rammap"],
@@ -787,6 +955,20 @@
 				{
 					"version": "1.2.0",
 					"branch": "v1.2.0"
+				}
+			]
+		},
+		{
+			"name": "rasusa",
+			"url": "https://github.com/mbhall88/rasusa",
+			"programs": ["rasusa"],
+			"description": "Randomly subsample sequencing reads or alignments to a target coverage or number",
+			"language": "rust",
+			"categories": ["quality-control"],
+			"versions": [
+				{
+					"version": "5.1.1",
+					"branch": "5.1.1"
 				}
 			]
 		},
@@ -910,6 +1092,20 @@
 			]
 		},
 		{
+			"name": "seqwish",
+			"url": "https://github.com/ekg/seqwish",
+			"programs": ["seqwish"],
+			"description": "Induce a variation graph (GFA) from pairwise alignments of sequences",
+			"language": "rust",
+			"categories": ["alignment", "variants"],
+			"versions": [
+				{
+					"version": "0.7.12",
+					"branch": "v0.7.12"
+				}
+			]
+		},
+		{
 			"name": "skani",
 			"url": "https://github.com/bluenote-1577/skani",
 			"programs": ["skani"],
@@ -991,6 +1187,34 @@
 			]
 		},
 		{
+			"name": "sylph",
+			"url": "https://github.com/bluenote-1577/sylph",
+			"programs": ["sylph"],
+			"description": "Ultrafast taxonomic profiling and genome querying of metagenomic reads using containment ANI",
+			"language": "rust",
+			"categories": ["metagenomics"],
+			"versions": [
+				{
+					"version": "1.1.0",
+					"branch": "v1.1.0"
+				}
+			]
+		},
+		{
+			"name": "tidk",
+			"url": "https://github.com/tolkit/telomeric-identifier",
+			"programs": ["tidk"],
+			"description": "Telomere Identification toolKit for finding telomeric repeats in genome assemblies",
+			"language": "rust",
+			"categories": ["annotation"],
+			"versions": [
+				{
+					"version": "0.5.1",
+					"branch": "v0.5.1"
+				}
+			]
+		},
+		{
 			"name": "tn93",
 			"url": "https://github.com/veg/tn93.git",
 			"programs": ["tn93"],
@@ -1036,6 +1260,20 @@
 			]
 		},
 		{
+			"name": "varlociraptor",
+			"url": "https://github.com/varlociraptor/varlociraptor",
+			"programs": ["varlociraptor"],
+			"description": "Call and score SNVs, indels and SVs with uncertainty-aware Bayesian models",
+			"language": "rust",
+			"categories": ["variants"],
+			"versions": [
+				{
+					"version": "8.13.1",
+					"branch": "v8.13.1"
+				}
+			]
+		},
+		{
 			"name": "vcfanno",
 			"url": "https://github.com/brentp/vcfanno.git",
 			"programs": ["vcfanno"],
@@ -1047,6 +1285,20 @@
 				{
 					"version": "0.3.10",
 					"branch": "v0.3.10"
+				}
+			]
+		},
+		{
+			"name": "vcfbub",
+			"url": "https://github.com/pangenome/vcfbub",
+			"programs": ["vcfbub"],
+			"description": "Filter pangenome graph VCF files to keep top-level bubbles",
+			"language": "rust",
+			"categories": ["variants"],
+			"versions": [
+				{
+					"version": "0.1.2",
+					"branch": "v0.1.2"
 				}
 			]
 		},
@@ -1118,6 +1370,20 @@
 				{
 					"version": "2011.10.17",
 					"branch": "a12da3375ff3b51a5594d4b6fa35591173ecc229"
+				}
+			]
+		},
+		{
+			"name": "yacrd",
+			"url": "https://github.com/natir/yacrd",
+			"programs": ["yacrd"],
+			"description": "Detect chimeric reads and low-coverage regions in long reads from all-against-all overlaps",
+			"language": "rust",
+			"categories": ["quality-control"],
+			"versions": [
+				{
+					"version": "1.0.0",
+					"branch": "v1.0.0"
 				}
 			]
 		}

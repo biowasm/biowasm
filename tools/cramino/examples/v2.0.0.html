@@ -1,0 +1,42 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+// cramino reads alignments from BAM or CRAM files, so samtools turns the SAM below into a BAM file
+const CLI = await new Aioli(["cramino/2.0.0", "samtools/1.25"], { printInterleaved: false });
+
+// 12 long reads as minimap2 aligns them: read06 is split over two chromosomes, read12 is unmapped.
+// Sequences are left out (*): cramino takes lengths from the CIGAR strings and identity from the de tags
+const reads = `@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:60000
+@SQ	SN:chr2	LN:40000
+read01	0	chr1	201	60	20S3500M2I4480M1D3000M	*	0	0	*	*	NM:i:96	de:f:0.0085
+read02	16	chr1	3050	60	6200M4D2800M15S	*	0	0	*	*	NM:i:196	de:f:0.0213
+read03	0	chr1	9800	60	28000M3I1500M	*	0	0	*	*	NM:i:304	de:f:0.0102
+read04	0	chr1	15020	12	1500M	*	0	0	*	*	NM:i:134	de:f:0.0890
+read05	16	chr1	22000	60	40S8000M1I7000M2D3000M25S	*	0	0	*	*	NM:i:273	de:f:0.0150
+read06	0	chr1	30500	60	5200M4100S	*	0	0	*	*	NM:i:32	de:f:0.0061
+read07	0	chr1	41000	60	2400M1D600M	*	0	0	*	*	NM:i:61	de:f:0.0199
+read08	16	chr1	44000	60	14000M	*	0	0	*	*	NM:i:174	de:f:0.0124
+read09	0	chr2	500	60	9000M2I3000M	*	0	0	*	*	NM:i:110	de:f:0.0090
+read06	2048	chr2	1200	60	5200H4100M	*	0	0	*	*	NM:i:125	de:f:0.0305
+read10	16	chr2	8000	60	1200M	*	0	0	*	*	NM:i:9	de:f:0.0077
+read11	0	chr2	15000	60	21000M	*	0	0	*	*	NM:i:97	de:f:0.0046
+read12	4	*	0	0	*	*	0	0	*	*
+`;
+await CLI.mount([{ name: "reads.sam", data: reads }]);
+await CLI.exec("samtools view -b -o reads.bam reads.sam");
+
+// Number of reads, yield, N50, lengths and identity, plus the reads per chromosome
+const stats = await CLI.exec("cramino --karyotype reads.bam");
+
+// The same statistics, followed by histograms of read length and of identity (as Phred scores)
+const hist = await CLI.exec("cramino --hist reads.bam");
+
+document.getElementById("output").textContent = stats.stdout;
+document.getElementById("output2").textContent = hist.stdout;
+</script>
+
+<h4>Output of <code>cramino --karyotype</code>:</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>cramino --hist</code>:</h4>
+<pre id="output2">Loading...</pre>

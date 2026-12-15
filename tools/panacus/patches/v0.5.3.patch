@@ -1,0 +1,103 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 7d03116..14092ea 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -31,7 +31,7 @@ memchr = "2.6.2"
+ kodama = "0.3.0"
+ ml_helpers = { git = "https://github.com/codialab/ml_helpers.git" }
+ serde_json = "1.0.145"
+-shadow-rs = { version = "1.4.0", features = ["metadata"] }
++shadow-rs = { version = "1.4.0", default-features = false, features = ["metadata"] }
+ tempfile = "3.13"
+ lazy_static = "1.5.0"
+ crossbeam-channel = "0.5.15"
+@@ -40,7 +40,7 @@ nalgebra = "0.33.3"
+ linreg = "0.2.0"
+ 
+ [build-dependencies]
+-shadow-rs = "1.4.0"
++shadow-rs = { version = "1.4.0", default-features = false, features = ["build"] }
+ 
+ [dev-dependencies]
+ assert_cmd = "2.0.8"
+diff --git a/src/file_formats/gfa_parser/grammar.rs b/src/file_formats/gfa_parser/grammar.rs
+index 3596157..1d7d932 100644
+--- a/src/file_formats/gfa_parser/grammar.rs
++++ b/src/file_formats/gfa_parser/grammar.rs
+@@ -351,20 +351,20 @@ impl Grammar {
+     where
+         R: BufRead + Send + 'static,
+     {
+-        let (raw_tx, raw_rx) = bounded::<Vec<u8>>(16);
+-        let (writer_tx, writer_rx) = bounded::<(ItemId, Vec<ItemId>, Vec<Orientation>)>(128);
++        let (raw_tx, raw_rx) = crossbeam_channel::unbounded::<Vec<u8>>();
++        let (writer_tx, writer_rx) = crossbeam_channel::unbounded::<(ItemId, Vec<ItemId>, Vec<Orientation>)>();
+         let lines_per_chunk = 100_000;
+ 
+         // Read file into chunks and put them into raw channel
+-        let io_thread = thread::spawn(move || {
++        (move || {
+             while let Some(chunk) = read_lines_to_chunk(&mut buf, lines_per_chunk) {
+                 if raw_tx.send(chunk).is_err() {
+                     break;
+                 }
+             }
+-        });
++        })();
+ 
+-        let writer_thread = thread::spawn(move || {
++        let writer_thread = move || {
+             let mut rules = vec![0];
+             let mut child_nodes: Vec<ItemId> = Vec::new();
+             let mut child_orientations: Vec<Orientation> = Vec::new();
+@@ -377,7 +377,7 @@ impl Grammar {
+                 order.push(rule);
+             }
+             (rules, child_nodes, child_orientations, order)
+-        });
++        };
+ 
+         raw_rx.into_iter().par_bridge().for_each(|chunk_bytes| {
+             for line in chunk_bytes.split(|&b| b == b'\n') {
+@@ -402,8 +402,7 @@ impl Grammar {
+         });
+ 
+         drop(writer_tx);
+-        io_thread.join().unwrap();
+-        let (rules, child_nodes, child_orientations, order) = writer_thread.join().unwrap();
++        let (rules, child_nodes, child_orientations, order) = writer_thread();
+         self.rules = rules;
+         self.child_nodes = child_nodes;
+         if self.count_type == CountType::Edge {
+diff --git a/src/lib.rs b/src/lib.rs
+index fbd1770..7a104a8 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -72,11 +72,10 @@ type MatrixBasedAnalyses = Vec<Box<dyn MatrixBasedAnalysis>>;
+ fn set_number_of_threads(params: &ArgMatches) {
+     //if num_threads is 0 then the Rayon will select
+     //the number of threads to the core number automatically
+-    let threads = params.get_one("threads").unwrap();
+     rayon::ThreadPoolBuilder::new()
+-        .num_threads(*threads)
++        .num_threads(1).use_current_thread()
+         .build_global()
+-        .expect("Failed to initialize global thread pool");
++        .ok();
+     log::info!(
+         "running panacus on {} threads",
+         rayon::current_num_threads()
+@@ -84,10 +83,11 @@ fn set_number_of_threads(params: &ArgMatches) {
+ }
+ 
+ fn set_verbosity(args: &ArgMatches) {
++    Builder::new().filter_level(LevelFilter::Debug).try_init().ok();
+     if args.get_flag("verbose") {
+-        Builder::new().filter_level(LevelFilter::Debug).init();
++        log::set_max_level(LevelFilter::Debug);
+     } else {
+-        Builder::new().filter_level(LevelFilter::Info).init();
++        log::set_max_level(LevelFilter::Info);
+     }
+ }
+ 

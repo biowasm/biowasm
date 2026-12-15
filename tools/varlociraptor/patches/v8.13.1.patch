@@ -1,0 +1,139 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 836013d9..2bbe7b93 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -45,7 +45,6 @@ getset = "0.1.0"
+ half = { version = "2.3", features = ["serde"] }
+ itertools = "0.10"
+ itertools-num = "0.1"
+-jemallocator = "0.5.4"
+ lazy_static = "1"
+ log = "0.4"
+ lru = "0.7"
+@@ -62,7 +61,7 @@ rand = "0.8"
+ rayon = "1"
+ regex = "1"
+ ring = "^0.17.12"
+-rust-htslib = "1.0.1"
++rust-htslib = { version = "1.0.1", default-features = false, features = ["bzip2", "lzma"] }
+ rusty-machine = "0.5"
+ serde = "1"
+ serde_derive = "1"
+@@ -77,7 +76,7 @@ tempfile = "3"
+ thiserror = "1.0"
+ time = "0.3"
+ typed-builder = "0.20"
+-uuid = { version = "0.8", features = ["v4"] }
++uuid = { version = "0.8", features = ["v4", "wasm-bindgen"] }
+ vec_map = "0.8"
+ yaml-rust = ">=0.4.1,<0.5"
+ linear-map = "1.2"
+diff --git a/src/bin/varlociraptor.rs b/src/bin/varlociraptor.rs
+index f6b075a1..ea3659de 100644
+--- a/src/bin/varlociraptor.rs
++++ b/src/bin/varlociraptor.rs
+@@ -8,9 +8,6 @@ use anyhow::Result;
+ use structopt::StructOpt;
+ use varlociraptor::cli::{run, Varlociraptor};
+ 
+-#[global_allocator]
+-static GLOBAL: jemallocator::Jemalloc = jemallocator::Jemalloc;
+-
+ pub(crate) fn main() -> Result<()> {
+     let opt = Varlociraptor::from_args();
+ 
+@@ -19,7 +16,7 @@ pub(crate) fn main() -> Result<()> {
+         .level(log::LevelFilter::Info)
+         .chain(std::io::stderr())
+         .apply()
+-        .unwrap();
++        .ok();
+ 
+     run(opt)?;
+ 
+diff --git a/src/calling/variants/calling.rs b/src/calling/variants/calling.rs
+index ba2e07be..871ec458 100644
+--- a/src/calling/variants/calling.rs
++++ b/src/calling/variants/calling.rs
+@@ -341,7 +341,6 @@ where
+         for path in self.observations.iter() {
+             if let Some(path) = path {
+                 let mut reader = bcf::Reader::from_path(path)?;
+-                reader.set_threads(1)?;
+                 observations.push(Some(reader));
+             } else {
+                 observations.push(None);
+diff --git a/src/calling/variants/mod.rs b/src/calling/variants/mod.rs
+index 8f452b9f..44157d9c 100644
+--- a/src/calling/variants/mod.rs
++++ b/src/calling/variants/mod.rs
+@@ -575,7 +575,7 @@ impl Call {
+             record.push_format_string(b"AFD", &vaf_densities)?;
+         } else {
+             record.push_format_integer(b"DP", &vec![0; variant.sample_info.len()])?;
+-            record.push_format_float(b"AF", &vec![f32::missing(); variant.sample_info.len()])?;
++            record.push_format_float(b"AF", &[f32::missing()].repeat(variant.sample_info.len()))?;
+             record.push_format_string(b"SAOBS", &vec![b".".to_vec(); variant.sample_info.len()])?;
+             record.push_format_string(b"SROBS", &vec![b".".to_vec(); variant.sample_info.len()])?;
+             record.push_format_string(b"OBS", &vec![b".".to_vec(); variant.sample_info.len()])?;
+diff --git a/src/calling/variants/preprocessing/mod.rs b/src/calling/variants/preprocessing/mod.rs
+index 3b3c8108..2ec92ee6 100644
+--- a/src/calling/variants/preprocessing/mod.rs
++++ b/src/calling/variants/preprocessing/mod.rs
+@@ -196,7 +196,6 @@ impl<R: realignment::Realigner + Clone + std::marker::Send + std::marker::Sync>
+ 
+     pub(crate) fn process(&mut self) -> Result<()> {
+         let mut bcf_reader = bcf::Reader::from_path(&self.inbcf)?;
+-        bcf_reader.set_threads(1)?;
+ 
+         let progress_logger = ProgressLogger::builder()
+             .with_items_name("records")
+@@ -206,7 +205,6 @@ impl<R: realignment::Realigner + Clone + std::marker::Send + std::marker::Sync>
+         let aux_info_collector = AuxInfoCollector::new(&self.aux_info_fields, &bcf_reader)?;
+ 
+         let mut bcf_writer = self.writer(&aux_info_collector)?;
+-        bcf_writer.set_threads(1)?;
+ 
+         let mut variant_buffer = VariantBuffer::new(
+             bcf_reader,
+@@ -219,7 +217,6 @@ impl<R: realignment::Realigner + Clone + std::marker::Send + std::marker::Sync>
+ 
+         let mut bam_reader =
+             bam::IndexedReader::from_path(&self.inbam).context("Unable to read BAM/CRAM file.")?;
+-        bam_reader.set_threads(1)?;
+         bam_reader
+             .set_reference(
+                 self.reference_buffer.reference_path().expect(
+diff --git a/src/cli.rs b/src/cli.rs
+index 00b72083..4cf313e4 100644
+--- a/src/cli.rs
++++ b/src/cli.rs
+@@ -797,6 +797,8 @@ pub enum FilterMethod {
+     ControlFDR {
+         #[structopt(parse(from_os_str), help = "BCF file with varlociraptor calls.")]
+         calls: PathBuf,
++        #[structopt(long, parse(from_os_str), help = "BCF file for the filtered calls (if omitted, write to STDOUT).")]
++        output: Option<PathBuf>,
+         #[structopt(
+             long = "var",
+             possible_values = &VariantType::iter().map(|v| v.into()).collect_vec(),
+@@ -1318,6 +1320,7 @@ pub fn run(opt: Varlociraptor) -> Result<()> {
+         Varlociraptor::FilterCalls { method } => match method {
+             FilterMethod::ControlFDR {
+                 calls,
++                output,
+                 events,
+                 fdr,
+                 mode,
+@@ -1346,9 +1349,9 @@ pub fn run(opt: Varlociraptor) -> Result<()> {
+                 let local = mode.is_local();
+                 let smart = mode.is_smart();
+ 
+-                filtration::fdr::control_fdr::<&PathBuf, &str>(
++                filtration::fdr::control_fdr(
+                     &calls,
+-                    None,
++                    output,
+                     &events,
+                     vartype.as_ref(),
+                     LogProb::from(Prob::checked(fdr)?),

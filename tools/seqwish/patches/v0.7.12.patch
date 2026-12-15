@@ -1,0 +1,306 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 1f71bc8..3154005 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -33,8 +33,7 @@ exclude = [
+     "seqwish.nix",
+ ]
+ 
+-[lib]
+-crate-type = ["rlib", "staticlib", "cdylib"]
++autolib = false
+ 
+ [[bin]]
+ name = "seqwish"
+@@ -53,7 +52,6 @@ rayon = "1.11"                  # Parallel iteration & sorting
+ crossbeam-queue = "0.3"         # Lock-free queues
+ bitvec = { version = "1.0", features = ["atomic"] }  # Atomic bitvector
+ parking_lot = "0.12"            # Fast mutexes
+-sucds = "0.8"                   # Succinct data structures (rank/select)
+ uf_rush = "0.1"                 # Lock-free union-find
+ rdst = "0.20"                    # Fast parallel radix sort
+ portable-atomic = "1.9"         # 128-bit atomics for dset64
+diff --git a/src/alignments.rs b/src/alignments.rs
+index c47c287..a73306a 100644
+--- a/src/alignments.rs
++++ b/src/alignments.rs
+@@ -8,7 +8,7 @@ use std::fs::File;
+ use std::io::{self, BufRead, BufReader};
+ use std::sync::atomic::{AtomicBool, Ordering};
+ use std::sync::{Arc, Mutex};
+-use std::thread;
++use crate::thread;
+ 
+ /// Hash function for match parameters
+ /// Uses a Wang hash-like mixing algorithm
+diff --git a/src/compact.rs b/src/compact.rs
+index ca8aa94..37f5d78 100644
+--- a/src/compact.rs
++++ b/src/compact.rs
+@@ -85,7 +85,7 @@ pub fn compact_nodes(
+     graph_size: usize,
+     _node_iitree: Arc<RwLock<AdaptiveTree<u64, PosT>>>,
+     path_iitree: Arc<RwLock<AdaptiveTree<u64, PosT>>>,
+-    seq_id_bv: &mut BitVec<u64, Lsb0>,
++    seq_id_bv: &mut BitVec<usize, Lsb0>,
+     _num_threads: usize,
+ ) -> io::Result<()> {
+     // Create atomic bitvector for thread-safe marking
+diff --git a/src/gfa.rs b/src/gfa.rs
+index 0648176..cd1d535 100644
+--- a/src/gfa.rs
++++ b/src/gfa.rs
+@@ -12,7 +12,6 @@ use crate::dna::complement;
+ use crate::intervaltree::AdaptiveTree;
+ use crate::intervaltree::IntervalTree;
+ use crate::links::RankSelectBitVector;
+-use crate::mmap::mmap_open;
+ use crate::pos::{incr_pos, is_rev, make_pos_t, offset, PosT};
+ use crate::seqindex::SeqIndex;
+ 
+@@ -46,9 +45,8 @@ pub fn emit_gfa<W: Write>(
+     writeln!(out, "H\tVN:Z:1.0")?;
+ 
+     // Memory-map the graph sequence file
+-    let mmap_handle = mmap_open(seq_v_file)?;
+-    let seq_v_slice =
+-        unsafe { std::slice::from_raw_parts(mmap_handle.ptr as *const u8, mmap_handle.size) };
++    let mmap_handle = std::fs::read(seq_v_file)?;
++    let seq_v_slice = &mmap_handle[..];
+ 
+     // Get number of nodes
+     let n_nodes = seq_id_cbv.rank(seq_id_cbv.size() - 1);
+diff --git a/src/intervaltree.rs b/src/intervaltree.rs
+index 53e9eee..787a2a4 100644
+--- a/src/intervaltree.rs
++++ b/src/intervaltree.rs
+@@ -70,7 +70,7 @@ pub mod disk {
+         K: Ord + Copy + Default + Send + Sync + 'static,
+         V: Copy + Default + Send + Sync + 'static,
+     {
+-        inner: IITree<K, V>,
++        inner: memory::InMemoryTree<K, V>,
+     }
+ 
+     impl<K, V> DiskBackedTree<K, V>
+@@ -80,7 +80,7 @@ pub mod disk {
+     {
+         pub fn new<P: AsRef<Path>>(path: P) -> io::Result<Self> {
+             Ok(DiskBackedTree {
+-                inner: IITree::new(path)?,
++                inner: memory::InMemoryTree::new(),
+             })
+         }
+     }
+diff --git a/src/main.rs b/src/main.rs
+index 0606c38..7cce393 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -27,7 +27,6 @@ mod dset64_unsafe;
+ mod gfa;
+ mod intervaltree;
+ mod links;
+-mod mmap;
+ mod paf;
+ mod pos;
+ mod seqindex;
+@@ -38,6 +37,15 @@ mod transclosure;
+ mod utils;
+ mod version;
+ 
++// Stands in for std::thread, which WebAssembly lacks: spawn runs the closure right away
++mod thread {
++    pub struct JoinHandle<T>(T);
++    impl<T> JoinHandle<T> {
++        pub fn join(self) -> std::thread::Result<T> { Ok(self.0) }
++    }
++    pub fn spawn<T>(f: impl FnOnce() -> T) -> JoinHandle<T> { JoinHandle(f()) }
++}
++
+ use crate::alignments::unpack_paf_alignments;
+ use crate::compact::compact_nodes;
+ use crate::gfa::emit_gfa;
+@@ -139,9 +147,9 @@ fn main() -> io::Result<()> {
+ 
+     // Configure Rayon's global thread pool to respect num_threads
+     rayon::ThreadPoolBuilder::new()
+-        .num_threads(num_threads)
++        .num_threads(1).use_current_thread()
+         .build_global()
+-        .unwrap();
++        .ok();
+ 
+     let repeat_max: u64 = matches
+         .get_one::<String>("repeat-max")
+@@ -327,7 +335,7 @@ fn main() -> io::Result<()> {
+             start_time.elapsed().as_secs_f64()
+         );
+     }
+-    let mut seq_id_bv = BitVec::<u64, Lsb0>::repeat(false, graph_length + 1);
++    let mut seq_id_bv = BitVec::<usize, Lsb0>::repeat(false, graph_length + 1);
+ 
+     compact_nodes(
+         Arc::clone(&seqidx),
+diff --git a/src/seqindex.rs b/src/seqindex.rs
+index f3ab308..362d167 100644
+--- a/src/seqindex.rs
++++ b/src/seqindex.rs
+@@ -70,7 +70,7 @@ pub struct SeqIndex {
+     seq_filename: Option<PathBuf>,
+ 
+     /// Memory-mapped sequence data
+-    seq_mmap: Option<Mmap>,
++    seq_mmap: Option<Vec<u8>>,
+ 
+     /// FM-index (CSA) of concatenated sequence names with delimiters
+     /// Space: O(n log σ) bits
+@@ -548,13 +548,9 @@ impl SeqIndex {
+     /// Memory-map the sequence file
+     fn open_mmap(&mut self) -> Result<(), String> {
+         if let Some(ref seq_file) = self.seq_filename {
+-            let file = File::open(seq_file)
++            let mmap = std::fs::read(seq_file)
+                 .map_err(|e| format!("Failed to open sequence file for mmap: {e}"))?;
+ 
+-            let mmap = unsafe {
+-                Mmap::map(&file).map_err(|e| format!("Failed to mmap sequence file: {e}"))?
+-            };
+-
+             self.seq_mmap = Some(mmap);
+             Ok(())
+         } else {
+diff --git a/src/tempfile.rs b/src/tempfile.rs
+index ba68337..30b3935 100644
+--- a/src/tempfile.rs
++++ b/src/tempfile.rs
+@@ -2,10 +2,15 @@ use once_cell::sync::Lazy;
+ use std::collections::HashSet;
+ use std::ffi::{CStr, CString};
+ use std::fs;
+-use std::os::unix::io::FromRawFd;
++use std::os::fd::FromRawFd;
+ use std::path::{Path, PathBuf};
+ use std::sync::Mutex;
+ 
++extern "C" {
++    fn mkdtemp(template: *mut libc::c_char) -> *mut libc::c_char;
++    fn mkstemp(template: *mut libc::c_char) -> i32;
++}
++
+ /// Global state for temporary file management
+ struct TempFileState {
+     filenames: HashSet<PathBuf>,
+@@ -59,7 +64,7 @@ pub fn create(base: &str, suffix: &str) -> Result<PathBuf, std::io::Error> {
+         let c_template = CString::new(format!("{template}XXXXXX"))
+             .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidInput, "invalid path"))?;
+ 
+-        let ptr = unsafe { libc::mkdtemp(c_template.as_ptr() as *mut libc::c_char) };
++        let ptr = unsafe { mkdtemp(c_template.as_ptr() as *mut libc::c_char) };
+         if ptr.is_null() {
+             return Err(std::io::Error::last_os_error());
+         }
+@@ -74,14 +79,13 @@ pub fn create(base: &str, suffix: &str) -> Result<PathBuf, std::io::Error> {
+ 
+     // Create the temp file
+     let parent = state.parent_directory.as_ref().unwrap();
+-    let template = format!("{}/XXXXXX{}", parent.display(), suffix);
++    let template = format!("{}/seqwish{}XXXXXX", parent.display(), suffix);
+     let c_template = CString::new(template.clone())
+         .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidInput, "invalid path"))?;
+ 
+     let fd = unsafe {
+-        libc::mkstemps(
++        mkstemp(
+             c_template.as_ptr() as *mut libc::c_char,
+-            suffix.len() as i32,
+         )
+     };
+ 
+@@ -158,8 +162,11 @@ pub fn set_keep_temp(setting: bool) {
+ /// Call this after each graph build operation when processing multiple graphs
+ pub fn cleanup() {
+     let mut state = TEMP_STATE.lock().unwrap();
++    state.temp_dir = None;
+ 
+     if state.keep_temp {
++        state.filenames.clear();
++        state.parent_directory = None;
+         return;
+     }
+ 
+diff --git a/src/transclosure.rs b/src/transclosure.rs
+index 48caaf5..4f8d7ce 100644
+--- a/src/transclosure.rs
++++ b/src/transclosure.rs
+@@ -9,7 +9,7 @@ use rustc_hash::FxHashMap;
+ use std::io;
+ use std::sync::atomic::Ordering;
+ use std::sync::{Arc, RwLock};
+-use std::thread;
++use crate::thread;
+ 
+ use crate::dset64_asm::DisjointSetsAsm;
+ use crossbeam_queue::ArrayQueue;
+@@ -69,7 +69,7 @@ impl Match {
+ }
+ 
+ /// Type alias for BFS work queue
+-type RangeAtomicQueue = ArrayQueue<(PosT, u64)>;
++type RangeAtomicQueue = crossbeam_queue::SegQueue<(PosT, u64)>;
+ 
+ /// Atomic bitvector wrapper for thread-safe bit operations
+ /// Uses Vec<AtomicU64> with fetch_or for truly atomic bit operations
+@@ -321,9 +321,7 @@ fn explore_overlaps_discovery(
+                     let item = (make_pos_t(offset(s.data), is_rev(s.data)), s.end - s.start);
+                     // count before it is visible in todo_in
+                     pending.fetch_add(1, Ordering::SeqCst);
+-                    while todo_in.push(item).is_err() {
+-                        std::thread::yield_now();
+-                    }
++                    todo_in.push(item);
+                 }
+             });
+         })
+@@ -650,7 +648,7 @@ pub fn compute_transitive_closures(
+         let q_curr_bv = AtomicBitVec::new(input_seq_length);
+ 
+         // Work queues for BFS (no ovlp_q needed)
+-        let todo_in = Arc::new(ArrayQueue::new(131072));
++        let todo_in = Arc::new(RangeAtomicQueue::new());
+         let todo_out = Arc::new(ArrayQueue::new(131072));
+         let mut todo: VecDeque<(PosT, u64)> = VecDeque::new();
+         // Outstanding BFS items (queued or in-flight). pending == 0 is the race-free
+@@ -685,8 +683,7 @@ pub fn compute_transitive_closures(
+         let todo_in_mgr = Arc::clone(&todo_in);
+         let todo_out_mgr = Arc::clone(&todo_out);
+         let pending_mgr = Arc::clone(&pending);
+-        let manager = thread::spawn(move || {
+-            let mut todo = todo;
++        let manager = &std::sync::Mutex::new(move || {
+             loop {
+                 let mut did_work = false;
+                 while let Some(item) = todo_in_mgr.pop() {
+@@ -706,7 +703,7 @@ pub fn compute_transitive_closures(
+                     if pending_mgr.load(Ordering::SeqCst) == 0 {
+                         break;
+                     }
+-                    std::thread::yield_now();
++                    break;
+                 }
+             }
+         });
+@@ -749,13 +746,12 @@ pub fn compute_transitive_closures(
+                         } else if pending_clone.load(Ordering::SeqCst) == 0 {
+                             break;
+                         } else {
+-                            std::thread::yield_now();
++                            (manager.lock().unwrap())();
+                         }
+                     }
+                 });
+             }
+         });
+-        manager.join().unwrap();
+ 
+         if show_progress {
+             eprintln!(

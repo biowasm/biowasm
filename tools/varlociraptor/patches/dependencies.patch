@@ -1,0 +1,34 @@
+--- a/half-2.7.1/src/binary16/arch.rs
++++ b/half-2.7.1/src/binary16/arch.rs
+@@ -673,7 +673,8 @@
+     let half_man = man >> 10;
+     // Check for rounding (see comment above functions)
+     let round_bit = 0x0000_0200u32;
+-    if (man & round_bit) != 0 && (man & (3 * round_bit - 1)) != 0 {
++    // The 32 bits dropped above count too, or this rounds differently from CPUs that convert themselves
++    if (man & round_bit) != 0 && ((man & (3 * round_bit - 1)) != 0 || val as u32 != 0) {
+         // Round it
+         ((half_sign | half_exp | half_man) + 1) as u16
+     } else {
+--- a/rust-htslib-1.0.2/src/bcf/record.rs
++++ b/rust-htslib-1.0.2/src/bcf/record.rs
+@@ -46,6 +46,8 @@
+         self.bits() == MISSING_FLOAT.bits()
+     }
+ 
++    // Emscripten calls that can unwind go through JavaScript, which alters the NaN that means "missing"
++    #[inline(always)]
+     fn missing() -> f32 {
+         *MISSING_FLOAT
+     }
+--- a/sysinfo-0.15.9/Cargo.toml
++++ b/sysinfo-0.15.9/Cargo.toml
+@@ -23,7 +23,7 @@
+ 
+ [lib]
+ name = "sysinfo"
+-crate_type = ["rlib", "cdylib"]
++crate_type = ["rlib"]
+ path = "src/sysinfo.rs"
+ [dependencies.cfg-if]
+ version = "1.0"

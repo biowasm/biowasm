@@ -1,0 +1,24 @@
+--- a/ragc/ragc-common/src/archive.rs
++++ b/ragc/ragc-common/src/archive.rs
+@@ -92,8 +92,8 @@
+     /// Open an archive file
+     pub fn open<P: AsRef<Path>>(&mut self, path: P) -> Result<()> {
+         if self.input_mode {
+-            let file = File::open(path).context("Failed to open archive for reading")?;
+-            self.reader = Some(BufReader::new(file.try_clone()?));
++            let file = File::open(&path).context("Failed to open archive for reading")?;
++            self.reader = Some(BufReader::new(File::open(path)?));
+             self.file = Some(file);
+             self.deserialize()?;
+         } else {
+--- a/ragc/ragc-core/Cargo.toml
++++ b/ragc/ragc-core/Cargo.toml
+@@ -13,7 +13,7 @@
+ build = "build.rs"
+ 
+ [lib]
+-crate-type = ["cdylib", "rlib"]
++crate-type = ["rlib"]
+ 
+ [dependencies]
+ # Local dependencies

@@ -1,0 +1,84 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index e6d68c9..a876a68 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -15,7 +15,6 @@ ab_glyph = "0.2"
+ chrono = "0.4"
+ clap = { version = "4.5", features = ["derive", "cargo", "wrap_help"] }
+ colored = "3.0"
+-ctrlc = "3.4"
+ flate2 = "1.1"
+ fxhash = "0.2"
+ image = "0.25"
+diff --git a/src/combine.rs b/src/combine.rs
+index 5fd87e6..c42424a 100644
+--- a/src/combine.rs
++++ b/src/combine.rs
+@@ -63,7 +63,7 @@ fn check_settings(in_gfas: &[PathBuf], reads: &[PathBuf], k_size: u32, threads:
+     if k_size.is_multiple_of(2) { quit_with_error("--depth_kmer must be odd"); }
+     if threads < 1              { quit_with_error("--threads cannot be less than 1"); }
+     if threads > 100            { quit_with_error("--threads cannot be greater than 100"); }
+-    ThreadPoolBuilder::new().num_threads(threads).build_global().unwrap();
++    ThreadPoolBuilder::new().num_threads(1).use_current_thread().build_global().ok();
+ }
+ 
+ 
+diff --git a/src/compress.rs b/src/compress.rs
+index 9b5f73a..44defd5 100644
+--- a/src/compress.rs
++++ b/src/compress.rs
+@@ -59,7 +59,7 @@ fn check_settings(assemblies_dir: &Path, autocycler_dir: &Path, k_size: u32, thr
+     if k_size.is_multiple_of(2) { quit_with_error("--kmer must be odd"); }
+     if threads < 1              { quit_with_error("--threads cannot be less than 1"); }
+     if threads > 100            { quit_with_error("--threads cannot be greater than 100"); }
+-    ThreadPoolBuilder::new().num_threads(threads).build_global().unwrap();
++    ThreadPoolBuilder::new().num_threads(1).use_current_thread().build_global().ok();
+ }
+ 
+ 
+diff --git a/src/helper.rs b/src/helper.rs
+index ed98604..d28c3b0 100644
+--- a/src/helper.rs
++++ b/src/helper.rs
+@@ -38,6 +38,7 @@ pub fn helper(task: Task, reads: Vec<PathBuf>, out_prefix: Option<PathBuf>,
+               genome_size: Option<String>, threads: usize, dir: Option<PathBuf>,
+               read_type: ReadType, min_depth_abs: Option<f64>, min_depth_rel: Option<f64>,
+               extra_args: Vec<String>) {
++    quit_with_error("autocycler helper runs other programs, which WebAssembly cannot do");
+     for read_file in &reads { check_if_file_exists(read_file); }
+     let extra_args: Vec<String> = extra_args.iter().flat_map(|a| a.split_whitespace())
+                                             .map(String::from).collect();
+diff --git a/src/misc.rs b/src/misc.rs
+index ee37784..9f0d6f7 100644
+--- a/src/misc.rs
++++ b/src/misc.rs
+@@ -316,8 +316,6 @@ pub fn temp_dir() -> TempDir {
+     // Creates a temporary directory which is deleted when dropped, but also when Autocycler quits
+     // with an error or is interrupted with Ctrl-C (neither of which run drop).
+     static CTRL_C: Once = Once::new();
+-    CTRL_C.call_once(|| ctrlc::set_handler(|| { remove_temp_dirs(); std::process::exit(130); })
+-                     .expect("failed to set Ctrl-C handler"));
+     let dir = tempdir().unwrap_or_else(|e| {
+         quit_with_error(&format!("unable to create temporary directory: {e}"))
+     });
+@@ -499,7 +497,6 @@ pub fn spinner(message: &str) -> ProgressBar {
+         ProgressBar::hidden() // don't show a spinner during unit tests
+     } else {
+         let pb = ProgressBar::new_spinner();
+-        pb.enable_steady_tick(Duration::from_millis(100));
+         pb.set_style(
+             ProgressStyle::default_spinner()
+                 .tick_strings(&["⠋", "⠙", "⠚", "⠞", "⠖", "⠦", "⠴", "⠲", "⠳", "⠓"])  // dots3 from github.com/sindresorhus/cli-spinners
+diff --git a/src/trim.rs b/src/trim.rs
+index 39a4c3f..8ee518f 100644
+--- a/src/trim.rs
++++ b/src/trim.rs
+@@ -63,7 +63,7 @@ fn check_settings(cluster_dir: &Path, untrimmed_gfa: &Path, min_identity: f64, m
+     if threads < 1   { quit_with_error("--threads cannot be less than 1"); }
+     if threads > 100 { quit_with_error("--threads cannot be greater than 100"); }
+     if mad < 0.0     { quit_with_error("--mad cannot be less than 0"); }
+-    ThreadPoolBuilder::new().num_threads(threads).build_global().unwrap();
++    ThreadPoolBuilder::new().num_threads(1).use_current_thread().build_global().ok();
+ }
+ 
+ 

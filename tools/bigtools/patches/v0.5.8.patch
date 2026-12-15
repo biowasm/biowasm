@@ -1,0 +1,173 @@
+diff --git a/bigtools/Cargo.toml b/bigtools/Cargo.toml
+index 0bb3401..ed44b21 100644
+--- a/bigtools/Cargo.toml
++++ b/bigtools/Cargo.toml
+@@ -28,7 +28,7 @@ anyhow = { version = "1", optional = true }
+ ryu = { version = "1.0", optional = true }
+ ufmt = { version = "0.2", features = ["std"], optional = true }
+ bytes = { version = "1.4.0", optional = true }
+-tokio = { version = "1.34.0", features = ["rt", "rt-multi-thread"] }
++tokio = { version = "1.34.0", features = ["rt"] }
+ smallvec = { version = "1.11.2", features = ["write"] }
+ index_list = { version = "0.2.13" }
+ 
+diff --git a/bigtools/src/utils/cli.rs b/bigtools/src/utils/cli.rs
+index b7d6573..10d4d9b 100644
+--- a/bigtools/src/utils/cli.rs
++++ b/bigtools/src/utils/cli.rs
+@@ -141,7 +141,7 @@ pub fn compat_args(mut args: impl Iterator<Item = OsString>) -> impl Iterator<It
+     let first = args.next();
+     let (command, args, start): (_, Vec<_>, Vec<_>) = if first
+         .as_ref()
+-        .map(|f| f.to_string_lossy().to_lowercase().ends_with("bigtools"))
++        .map(|f| f.to_string_lossy().to_lowercase().contains("bigtools"))
+         .unwrap_or(false)
+     {
+         let second = args.next();
+diff --git a/bigtools/src/utils/cli/bedgraphtobigwig.rs b/bigtools/src/utils/cli/bedgraphtobigwig.rs
+index 5d11e53..f624926 100644
+--- a/bigtools/src/utils/cli/bedgraphtobigwig.rs
++++ b/bigtools/src/utils/cli/bedgraphtobigwig.rs
+@@ -48,7 +48,7 @@ pub fn bedgraphtobigwig(args: BedGraphToBigWigArgs) -> Result<(), Box<dyn Error>
+     let bedgraphpath = args.bedgraph;
+     let chrom_map = args.chromsizes;
+     let bigwigpath = args.output;
+-    let nthreads = args.write_args.nthreads;
++    let nthreads = 1;
+     let input_sort_type = match args.write_args.sorted.as_ref() {
+         "all" => InputSortType::ALL,
+         "start" => InputSortType::START,
+@@ -93,7 +93,7 @@ pub fn bedgraphtobigwig(args: BedGraphToBigWigArgs) -> Result<(), Box<dyn Error>
+         outb.options.channel_size = 0;
+         runtime::Builder::new_current_thread().build().unwrap()
+     } else {
+-        runtime::Builder::new_multi_thread()
++        runtime::Builder::new_current_thread()
+             .worker_threads(nthreads)
+             .build()
+             .unwrap()
+diff --git a/bigtools/src/utils/cli/bedtobigbed.rs b/bigtools/src/utils/cli/bedtobigbed.rs
+index 1a41c08..895164b 100644
+--- a/bigtools/src/utils/cli/bedtobigbed.rs
++++ b/bigtools/src/utils/cli/bedtobigbed.rs
+@@ -56,7 +56,7 @@ pub fn bedtobigbed(args: BedToBigBedArgs) -> anyhow::Result<()> {
+     let bedpath = args.bed;
+     let chrom_map = args.chromsizes;
+     let bigwigpath = args.output;
+-    let nthreads = args.write_args.nthreads;
++    let nthreads = 1;
+     let input_sort_type = match args.write_args.sorted.as_ref() {
+         "all" => InputSortType::ALL,
+         "start" => InputSortType::START,
+@@ -102,7 +102,7 @@ pub fn bedtobigbed(args: BedToBigBedArgs) -> anyhow::Result<()> {
+         outb.options.channel_size = 0;
+         runtime::Builder::new_current_thread().build().unwrap()
+     } else {
+-        runtime::Builder::new_multi_thread()
++        runtime::Builder::new_current_thread()
+             .worker_threads(nthreads)
+             .build()
+             .unwrap()
+diff --git a/bigtools/src/utils/cli/bigbedtobed.rs b/bigtools/src/utils/cli/bigbedtobed.rs
+index cc4d8db..321da87 100644
+--- a/bigtools/src/utils/cli/bigbedtobed.rs
++++ b/bigtools/src/utils/cli/bigbedtobed.rs
+@@ -63,7 +63,7 @@ pub fn bigbedtobed(args: BigBedToBedArgs) -> Result<(), Box<dyn Error>> {
+     let bigbedpath = args.big_bed;
+     let bedpath = args.bed;
+ 
+-    let nthreads = args.nthreads;
++    let nthreads = 1;
+ 
+     let bigbed = BigBedRead::open_file(&bigbedpath)?;
+ 
+@@ -220,7 +220,7 @@ pub fn write_bed<R: Reopen + SeekableRead + Send + 'static, O: Write + Send + 's
+     inmemory: bool,
+     nthreads: usize,
+ ) -> Result<(), BBIReadError> {
+-    let runtime = runtime::Builder::new_multi_thread()
++    let runtime = runtime::Builder::new_current_thread()
+         .worker_threads(nthreads)
+         .build()
+         .unwrap();
+diff --git a/bigtools/src/utils/cli/bigwigaverageoverbed.rs b/bigtools/src/utils/cli/bigwigaverageoverbed.rs
+index cd02bd3..cc83523 100644
+--- a/bigtools/src/utils/cli/bigwigaverageoverbed.rs
++++ b/bigtools/src/utils/cli/bigwigaverageoverbed.rs
+@@ -115,7 +115,7 @@ fn bigwigaverageoverbed_impl<O: Write>(
+         None => Name::Column(3),
+     };
+ 
+-    let nthreads: usize = args.nthreads;
++    let nthreads: usize = 1;
+     let parallel = nthreads > 1;
+ 
+     if parallel {
+@@ -302,8 +302,10 @@ fn bigwigaverageoverbed_impl<O: Write>(
+                 }
+             };
+ 
++            let size = entry.end - entry.start;
+             let entry = match stats_for_bed_item(chrom, entry, &mut inbigwig) {
+                 Ok(stats) => stats,
++                Err(BBIReadError::InvalidChromosome(..)) => BigWigAverageOverBedEntry { bases: 0, max: 0.0, min: 0.0, mean: 0.0, mean0: 0.0, size, sum: 0.0 },
+                 Err(e) => return Err(e.into()),
+             };
+ 
+diff --git a/bigtools/src/utils/cli/bigwigmerge.rs b/bigtools/src/utils/cli/bigwigmerge.rs
+index c72fa0d..f078298 100644
+--- a/bigtools/src/utils/cli/bigwigmerge.rs
++++ b/bigtools/src/utils/cli/bigwigmerge.rs
+@@ -94,7 +94,7 @@ pub fn bigwigmerge(args: BigWigMergeArgs) -> Result<(), Box<dyn Error>> {
+         }
+     }
+ 
+-    let nthreads = args.write_args.nthreads;
++    let nthreads = 1;
+ 
+     let (iter, chrom_map) = get_merged_vals(bigwigs, 10, args.threshold, args.adjust, args.clip)?;
+ 
+@@ -126,7 +126,7 @@ pub fn bigwigmerge(args: BigWigMergeArgs) -> Result<(), Box<dyn Error>> {
+             let runtime = if nthreads == 1 {
+                 runtime::Builder::new_current_thread().build().unwrap()
+             } else {
+-                runtime::Builder::new_multi_thread()
++                runtime::Builder::new_current_thread()
+                     .worker_threads(nthreads)
+                     .build()
+                     .unwrap()
+diff --git a/bigtools/src/utils/cli/bigwigtobedgraph.rs b/bigtools/src/utils/cli/bigwigtobedgraph.rs
+index b241683..81788e8 100644
+--- a/bigtools/src/utils/cli/bigwigtobedgraph.rs
++++ b/bigtools/src/utils/cli/bigwigtobedgraph.rs
+@@ -59,7 +59,7 @@ pub fn bigwigtobedgraph(args: BigWigToBedGraphArgs) -> Result<(), Box<dyn Error>
+     let bigwigpath = args.bigwig;
+     let bedgraphpath = args.bedgraph;
+ 
+-    let nthreads = args.nthreads;
++    let nthreads = 1;
+ 
+     let bigwig = BigWigRead::open_file(&bigwigpath)?;
+ 
+@@ -177,7 +177,7 @@ pub fn write_bg<R: Reopen + SeekableRead + Send + 'static, O: Write + Send + 'st
+     inmemory: bool,
+     nthreads: usize,
+ ) -> Result<(), BBIReadError> {
+-    let runtime = runtime::Builder::new_multi_thread()
++    let runtime = runtime::Builder::new_current_thread()
+         .worker_threads(nthreads)
+         .build()
+         .unwrap();
+diff --git a/bigtools/src/utils/file/tempfilebuffer.rs b/bigtools/src/utils/file/tempfilebuffer.rs
+index 5d4f67d..7048d0f 100644
+--- a/bigtools/src/utils/file/tempfilebuffer.rs
++++ b/bigtools/src/utils/file/tempfilebuffer.rs
+@@ -164,7 +164,7 @@ impl<R: Write + Send + 'static> TempFileBufferWriter<R> {
+                             self.buffer_state =
+                                 BufferState::InMemory(Vec::with_capacity(10 * 1_000));
+                         } else {
+-                            self.buffer_state = BufferState::Temp(tempfile::tempfile()?);
++                            self.buffer_state = BufferState::Temp(tempfile::tempfile_in("/tmp")?);
+                         }
+                     }
+                 }

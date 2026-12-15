@@ -1,0 +1,45 @@
+diff --git a/src/utils.rs b/src/utils.rs
+index 426272d..bb757d9 100644
+--- a/src/utils.rs
++++ b/src/utils.rs
+@@ -67,7 +67,7 @@ impl CompressionExt for niffler::compression::Format {
+ /// Output data for JSON
+ pub struct OutputData {
+     reads: usize,
+-    bases: usize,
++    bases: u64,
+     n50: usize,
+     longest: usize,
+     shortest: usize,
+@@ -456,8 +456,8 @@ impl ReadSet {
+     /// let expected = 1110;
+     /// assert_eq!(actual, expected);
+     /// ```
+-    pub fn bases(&self) -> usize {
+-        self.read_lengths.iter().fold(0usize, |sum, i| sum + *i)
++    pub fn bases(&self) -> u64 {
++        self.read_lengths.iter().fold(0u64, |sum, i| sum + *i as u64)
+     }
+     /// Get the range of read lengths
+     ///
+@@ -491,7 +491,7 @@ impl ReadSet {
+     pub fn mean_length(&self) -> usize {
+         let n_reads = self.reads();
+         if n_reads > 0 {
+-            self.bases() / n_reads
++            (self.bases() / n_reads as u64) as usize
+         } else {
+             0
+         }
+@@ -533,9 +533,9 @@ impl ReadSet {
+         self.read_lengths.reverse();
+         let _stop = self.bases() / 2;
+         let mut n50: usize = 0;
+-        let mut _cum_sum: usize = 0;
++        let mut _cum_sum: u64 = 0;
+         for x in self.read_lengths.iter() {
+-            _cum_sum += x;
++            _cum_sum += *x as u64;
+             if _cum_sum >= _stop {
+                 n50 += x;
+                 break;

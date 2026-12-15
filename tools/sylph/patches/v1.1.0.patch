@@ -1,0 +1,123 @@
+diff --git a/src/contain.rs b/src/contain.rs
+index 298438f..843cf79 100644
+--- a/src/contain.rs
++++ b/src/contain.rs
+@@ -624,7 +624,7 @@ pub fn estimate_covered_bases(results: &Vec<AniResult>, sequence_sketch: &Sequen
+     for count in sequence_sketch.kmer_counts.values(){
+         num_total_counts += *count as usize;
+     }
+-    let num_tentative_bases = sequence_sketch.c * num_total_counts;
++    let num_tentative_bases = sequence_sketch.c as f64 * num_total_counts as f64;
+     let num_tentative_bases = num_tentative_bases as f64 * multiplier;
+     if num_tentative_bases == 0.{
+         return 0.;
+@@ -1132,7 +1132,7 @@ pub fn bootstrap_interval(
+         let mut rand_vec = vec![];
+         rand_vec.reserve(num_samp);
+         for _ in 0..num_samp {
+-            rand_vec.push(covs_full[rng.usize(..covs_full.len())]);
++            rand_vec.push(covs_full[rng.u64(..covs_full.len() as u64) as usize]);
+         }
+         let lambda;
+         if args.ratio {
+diff --git a/src/parallel_sketch.rs b/src/parallel_sketch.rs
+index e8df9f1..9df74e6 100644
+--- a/src/parallel_sketch.rs
++++ b/src/parallel_sketch.rs
+@@ -46,7 +46,7 @@ use crate::sketch::{
+ };
+ use crate::types::*;
+ use crossbeam_channel::{bounded, Receiver, Sender};
+-use fxhash::{FxHashMap, FxHashSet, FxHasher};
++use fxhash::{FxHashMap, FxHashSet, FxHasher64 as FxHasher};
+ use log::*;
+ use needletail::parser::FastxReader;
+ use needletail::parse_fastx_file;
+@@ -765,6 +765,7 @@ pub fn run_file_slots<T: Send>(
+     if num_files == 0 {
+         return Vec::new();
+     }
++    return (0..num_files).map(|i| per_file(i, 1)).collect();
+     let files_in_flight = match sample_threads {
+         Some(n) if n > 0 => n,
+         Some(_) => 1,
+@@ -805,7 +806,7 @@ pub fn run_file_slots<T: Send>(
+ /// `.gz` inputs, since that's what's readily available via `fs::metadata`
+ /// without opening/decompressing the file).
+ pub fn should_use_pipeline(no_sketch_pipeline: bool, threads_for_file: usize, path: &str) -> bool {
+-    if no_sketch_pipeline || threads_for_file < 2 {
++    if true {
+         return false;
+     }
+     let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+diff --git a/src/sketch.rs b/src/sketch.rs
+index 2972d39..c18d9d4 100644
+--- a/src/sketch.rs
++++ b/src/sketch.rs
+@@ -5,7 +5,7 @@ use scalable_cuckoo_filter::ScalableCuckooFilterBuilder;
+ 
+ use fxhash::FxHashMap;
+ use fxhash::FxHashSet;
+-use fxhash::FxHasher;
++use fxhash::FxHasher64 as FxHasher;
+ use memory_stats::memory_stats;
+ use std::fs;
+ use std::thread;
+diff --git a/src/twostage_db.rs b/src/twostage_db.rs
+index 75e0806..4d21cc5 100644
+--- a/src/twostage_db.rs
++++ b/src/twostage_db.rs
+@@ -55,7 +55,7 @@ use fxhash::FxHashMap;
+ use log::*;
+ use std::fs::File;
+ use std::io::{self, BufReader, BufWriter, Read, Write};
+-use std::os::unix::fs::FileExt;
++use std::io::Seek;
+ use std::path::Path;
+ use std::sync::{Arc, Mutex};
+ 
+@@ -886,7 +886,7 @@ impl TwoStageDb {
+             DenseData::File(file) => {
+                 let end = self.block_end(g) as usize;
+                 let mut buf = vec![0u8; end - start];
+-                file.read_exact_at(&mut buf, start as u64)?;
++                (&*file).seek(io::SeekFrom::Start(start as u64)).and_then(|_| (&*file).read_exact(&mut buf))?;
+                 f(&buf)
+             }
+         }
+@@ -945,7 +945,7 @@ impl TwoStageDb {
+ pub fn open_file(path: &str) -> io::Result<TwoStageDb> {
+     let file = File::open(path)?;
+     let mut hdr = [0u8; HEADER_LEN as usize];
+-    file.read_exact_at(&mut hdr, 0)?;
++    (&file).read_exact(&mut hdr)?;
+     let (index_offset, footer_offset) = parse_header(&hdr)?;
+     let flen = file.metadata()?.len();
+     if index_offset > footer_offset || footer_offset > flen {
+@@ -955,11 +955,11 @@ pub fn open_file(path: &str) -> io::Result<TwoStageDb> {
+         ));
+     }
+     let mut fbytes = vec![0u8; (flen - footer_offset) as usize];
+-    file.read_exact_at(&mut fbytes, footer_offset)?;
++    (&file).seek(io::SeekFrom::Start(footer_offset)).and_then(|_| (&file).read_exact(&mut fbytes))?;
+     let footer: Footer =
+         bincode::deserialize(&fbytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+     let mut ibytes = vec![0u8; (footer_offset - index_offset) as usize];
+-    file.read_exact_at(&mut ibytes, index_offset)?;
++    (&file).seek(io::SeekFrom::Start(index_offset)).and_then(|_| (&file).read_exact(&mut ibytes))?;
+     let screen_index = ScreenIndex::read(&ibytes, footer.screen_c, footer.k)?;
+     Ok(build_db(
+         footer,
+diff --git a/src/types.rs b/src/types.rs
+index 5596139..1a13dc5 100644
+--- a/src/types.rs
++++ b/src/types.rs
+@@ -60,7 +60,7 @@ pub const BYTE_TO_SEQ: [u8; 256] = [
+ 
+ #[inline]
+ pub fn mm_hash(bytes: &[u8]) -> usize {
+-    let mut key = usize::from_ne_bytes(bytes.try_into().unwrap()) as usize;
++    let mut key = u64::from_ne_bytes(bytes.try_into().unwrap()) as usize;
+     key = (!key).wrapping_add(key << 21); // key = (key << 21) - key - 1;
+     key = key ^ key >> 24;
+     key = (key.wrapping_add(key << 3)).wrapping_add(key << 8); // key * 265

@@ -1,17 +1,6 @@
 --- a/bigtools-0.5.8/Cargo.toml
 +++ b/bigtools-0.5.8/Cargo.toml
-@@ -40,10 +40,8 @@
-     "write",
- ]
- default = [
--    "remote",
-     "read",
-     "write",
--    "cli",
- ]
- read = [
-     "bytes",
-@@ -203,7 +201,6 @@
+@@ -203,7 +203,6 @@
  version = "1.34.0"
  features = [
      "rt",
@@ -21,14 +10,26 @@
  [dependencies.ufmt]
 --- a/crossbeam-channel-0.5.17/src/channel.rs
 +++ b/crossbeam-channel-0.5.17/src/channel.rs
-@@ -107,6 +107,7 @@
+@@ -107,6 +107,8 @@
  ///
  /// Panics if `cap` is too large to initialize the bounded channel.
  pub fn bounded<T>(cap: usize) -> (Sender<T>, Receiver<T>) {
++    // No threads in WebAssembly: a full channel would never be emptied
 +    return unbounded();
      if cap == 0 {
          let (s, r) = counter::new(flavors::zero::Channel::new());
          let s = Sender {
+--- a/log-0.4.35/src/lib.rs
++++ b/log-0.4.35/src/lib.rs
+@@ -1518,6 +1518,8 @@
+ where
+     F: FnOnce() -> &'static dyn Log,
+ {
++    // main() runs repeatedly in one instance, and each run installs its logger
++    STATE.store(UNINITIALIZED, Ordering::Relaxed);
+     match STATE.compare_exchange(
+         UNINITIALIZED,
+         INITIALIZING,
 --- a/log4rs-1.4.0/src/encode/writer/console.rs
 +++ b/log4rs-1.4.0/src/encode/writer/console.rs
 @@ -123,7 +123,7 @@
@@ -42,20 +43,22 @@
  
 --- a/rayon-core-1.13.0/src/thread_pool/mod.rs
 +++ b/rayon-core-1.13.0/src/thread_pool/mod.rs
-@@ -61,7 +61,7 @@
+@@ -61,7 +61,8 @@
      where
          S: ThreadSpawn,
      {
 -        let registry = Registry::new(builder)?;
++        // No threads in WebAssembly: every pool is the global one, which runs on the calling thread
 +        let registry = crate::registry::global_registry().clone();
          Ok(ThreadPool { registry })
      }
  
-@@ -340,7 +340,7 @@
+@@ -340,7 +341,8 @@
          OP: FnOnce() + Send + 'static,
      {
          // We assert that `self.registry` has not terminated.
 -        unsafe { spawn::spawn_in(op, &self.registry) }
++        // Nothing would pick the job up later, so it runs now
 +        op()
      }
  
@@ -73,25 +76,24 @@
  libdeflate = ["hts-sys/libdeflate"]
 --- a/rust-htslib-0.46.0/src/bam/mod.rs
 +++ b/rust-htslib-0.46.0/src/bam/mod.rs
-@@ -42,7 +42,7 @@
+@@ -42,6 +42,8 @@
  unsafe fn set_threads(htsfile: *mut htslib::htsFile, n_threads: usize) -> Result<()> {
      assert!(n_threads != 0, "n_threads must be > 0");
  
--    if htslib::hts_set_threads(htsfile, n_threads as i32) != 0 {
-+    if false {
++    // No threads in WebAssembly: htslib reads and writes on the calling thread
++    return Ok(());
+     if htslib::hts_set_threads(htsfile, n_threads as i32) != 0 {
          Err(Error::SetThreads)
      } else {
-         Ok(())
-@@ -52,7 +52,7 @@
+@@ -52,6 +54,7 @@
  unsafe fn set_thread_pool(htsfile: *mut htslib::htsFile, tpool: &ThreadPool) -> Result<()> {
      let mut b = tpool.handle.borrow_mut();
  
--    if htslib::hts_set_thread_pool(htsfile, &mut b.inner as *mut _) != 0 {
-+    if false {
++    return Ok(());
+     if htslib::hts_set_thread_pool(htsfile, &mut b.inner as *mut _) != 0 {
          Err(Error::ThreadPool)
      } else {
-         Ok(())
-@@ -1125,7 +1125,7 @@
+@@ -1125,7 +1128,7 @@
              );
  
              (*rec).text = text as *mut c_char;
@@ -100,7 +102,7 @@
              rec
          };
  
-@@ -1390,9 +1390,9 @@
+@@ -1390,9 +1393,9 @@
                  header_string.len(),
              );
  
@@ -173,15 +175,14 @@
          if nbytes < 0 {
 --- a/rust-htslib-0.46.0/src/tbx/mod.rs
 +++ b/rust-htslib-0.46.0/src/tbx/mod.rs
-@@ -246,7 +246,7 @@
+@@ -246,6 +246,7 @@
      pub fn set_threads(&mut self, n_threads: usize) -> Result<()> {
          assert!(n_threads > 0, "n_threads must be > 0");
  
--        let r = unsafe { htslib::hts_set_threads(self.hts_file, n_threads as i32) };
-+        let r = 0;
++        return Ok(());
+         let r = unsafe { htslib::hts_set_threads(self.hts_file, n_threads as i32) };
          if r != 0 {
              Err(Error::SetThreads)
-         } else {
 --- a/rust-htslib-0.46.0/src/tpool.rs
 +++ b/rust-htslib-0.46.0/src/tpool.rs
 @@ -17,7 +17,7 @@
@@ -195,12 +196,23 @@
              Err(Error::ThreadPool)
 --- a/thread-id-5.1.0/src/lib.rs
 +++ b/thread-id-5.1.0/src/lib.rs
-@@ -84,7 +84,7 @@
- #[cfg(all(
-     target_arch = "wasm32",
-     target_vendor = "unknown",
--    target_os = "unknown",
-+    not(unix),
-     not(target_feature = "atomics"),
- ))]
+@@ -40,7 +40,7 @@
+ /// different number.
  #[inline]
+ pub fn get() -> usize {
+-    get_internal()
++    0
+ }
+ 
+ #[cfg(all(
+--- a/tracing-core-0.1.37/src/dispatcher.rs
++++ b/tracing-core-0.1.37/src/dispatcher.rs
+@@ -299,6 +299,8 @@
+ pub fn set_global_default(dispatcher: Dispatch) -> Result<(), SetGlobalDefaultError> {
+     // if `compare_exchange` returns Result::Ok(_), then `new` has been set and
+     // `current`—now the prior value—has been returned in the `Ok()` branch.
++    // main() runs repeatedly in one instance, and each run installs its subscriber
++    GLOBAL_INIT.store(UNINITIALIZED, Ordering::SeqCst);
+     if GLOBAL_INIT
+         .compare_exchange(
+             UNINITIALIZED,

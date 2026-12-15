@@ -1,0 +1,32 @@
+diff --git a/src/main.rs b/src/main.rs
+index f8b701a..1ad1d12 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -1164,20 +1164,22 @@ fn main() -> Result<(), io::Error> {
+     env_logger::Builder::from_env(Env::default().default_filter_or(if params.verbose {
+         "debug"
+     } else {
+-        "info"
++        "debug"
+     }))
+-    .init();
++    .try_init().ok();
++    // main() runs repeatedly in one instance: the logger is installed once, its level set on every call
++    log::set_max_level(if params.verbose { log::LevelFilter::Debug } else { log::LevelFilter::Info });
+ 
+     // set up parallelization
+     if params.threads > 0 {
+         log::info!("running gfaffix on {} threads", &params.threads);
+         rayon::ThreadPoolBuilder::new()
+-            .num_threads(params.threads)
++            .num_threads(1).use_current_thread()
+             .build_global()
+-            .unwrap();
++            .ok();
+     } else {
+         log::info!("running gfaffix using all available CPUs");
+-        rayon::ThreadPoolBuilder::new().build_global().unwrap();
++        rayon::ThreadPoolBuilder::new().num_threads(1).use_current_thread().build_global().ok();
+     }
+ 
+     // check if regex of no_collapse_path is valid

@@ -1,0 +1,29 @@
+--- a/mmft-0.6.2/src/io/fai.rs
++++ b/mmft-0.6.2/src/io/fai.rs
+@@ -209,6 +209,7 @@
+     /// for a file samtools couldn't index either (lines of uneven length,
+     /// repeated names), which must be read through instead.
+     pub fn open_or_build(fasta: &Path, threads: usize) -> Result<Option<Indexed>> {
++        return Ok(None);
+         if let Some(ix) = Self::open(fasta)? {
+             return Ok(Some(ix));
+         }
+--- a/mmft-0.6.2/src/io/input.rs
++++ b/mmft-0.6.2/src/io/input.rs
+@@ -281,14 +281,13 @@
+     let chained: Box<dyn Read + Send> = Box::new(io::Cursor::new(head).chain(raw));
+     let r: Box<dyn Read + Send> = match comp {
+         Compression::Plain => chained,
+-        Compression::Bgzf => Box::new(bgzf::ParReader::new(chained, threads)),
+-        Compression::Gzip => {
++        Compression::Bgzf | Compression::Gzip => {
+             let gz = GzStream {
+                 dec: Some(flate2::bufread::GzDecoder::new(
+                     io::BufReader::with_capacity(1 << 20, chained),
+                 )),
+             };
+-            Box::new(ThreadedReader::new(gz, 1 << 21))
++            Box::new(gz)
+         }
+         Compression::Zstd => zstd_stream(chained)?,
+     };

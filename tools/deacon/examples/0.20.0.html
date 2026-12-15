@@ -1,0 +1,42 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["deacon/0.20.0"]);
+
+// A 300 bp "host" (the start of the E. coli K-12 genome), two reads from it (host2 is from the
+// reverse strand and has a mismatch) and three reads from B. subtilis
+const reads = {
+	host1: "ACGGGCAATATGTCTCTGTGTGGATTAAAAAAAGAGTGTCTGATAGCAGCTTCTGAACTGGTTACCTGCCGTGAGTAAATTAAAATTTTATTGACTTAGG",
+	other1: "ATCTTTTTCGGCTTTTTTTAGTATCCACAGAGGTTATCGACAACATTTTCACATTACCAACCCCTGTGGACAAGGTTTTTTCAACAGGTTGTCCGCTTTG",
+	host2: "CTTTTTTCTGTGTTTCCTGTACGCGTCAGCCCGCACCGTTACCTGTGGTAATGGTGATGGTGGTGGTAATGGTGGTGCTAATGCGTTTAATGGATGTTGT",
+	other2: "GGAAAAATTCTTCCTGGGTTTGTTCTTTCCCCGCTAAAAATTGAATATCATCTATCAAAAGCACATCAACATTTCGATAGCGATTGCGGAAGTCGACGGC",
+	other3: "TTCATCCAGAACCACGATTCCCATTCTGACTGGTATTAAAATTGTTGCATCAGATGATGGAGTATCCTTTACAGGGAGTGACTCAGATATTTCTATTGAA"
+};
+await CLI.mount([
+	{ name: "host.fa", data: ">host\nAGCTTTTCATTCTGACTGCAACGGGCAATATGTCTCTGTGTGGATTAAAAAAAGAGTGTCTGATAGCAGCTTCTGAACTGGTTACCTGCCGTGAGTAAATTAAAATTTTATTGACTTAGGTCACTAAATACTTTAACCAATATAGGCATAGCGCACAGACAGATAAAAATTACAGAGTACACAACATCCATGAAACGCATTAGCACCACCATTACCACCACCATCACCATTACCACAGGTAACGGTGCGGGCTGACGCGTACAGGAAACACAGAAAAAAGCCCGCACCTGACAGTGCGGG\n" },
+	{ name: "reads.fq", data: Object.entries(reads).map(([name, seq]) => `@${name}\n${seq}\n+\n${"I".repeat(seq.length)}\n`).join("") }
+]);
+
+// Index the minimizers of the host
+await CLI.exec("deacon index build host.fa -o host.idx");
+document.getElementById("info").textContent = await CLI.exec("deacon -q index info host.idx");
+
+// Host depletion: discard the reads that match the index, and save a summary
+await CLI.exec("deacon filter --deplete host.idx reads.fq -o depleted.fq -s summary.json");
+document.getElementById("depleted").textContent = await CLI.cat("depleted.fq");
+document.getElementById("summary").textContent = await CLI.cat("summary.json");
+
+// Without --deplete, keep the reads that match instead
+document.getElementById("matched").textContent = await CLI.exec("deacon -q filter host.idx reads.fq");
+</script>
+
+<h4>Output of <code>deacon index info host.idx</code>:</h4>
+<pre id="info">Loading...</pre>
+
+<h4>Reads left by <code>deacon filter --deplete host.idx reads.fq</code>:</h4>
+<pre id="depleted">Loading...</pre>
+
+<h4>Its summary:</h4>
+<pre id="summary">Loading...</pre>
+
+<h4>Reads kept by <code>deacon filter host.idx reads.fq</code>:</h4>
+<pre id="matched">Loading...</pre>

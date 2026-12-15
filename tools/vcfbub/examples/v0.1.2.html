@@ -1,0 +1,37 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["vcfbub/0.1.2"], { printInterleaved: false });
+
+// Bubbles as "vg deconstruct" reports them: LV is how deeply a bubble is nested and PS is the bubble around it.
+// >5>12 is a top-level bubble with a 120bp allele; >6>8 and >9>11 are inside it, and >9>10 is inside >9>11
+await CLI.mount([{ name: "var.vcf", data: `##fileformat=VCFv4.2
+##contig=<ID=chr1,length=10000>
+##INFO=<ID=LV,Number=1,Type=Integer,Description="Level in the snarl tree (0=top level)">
+##INFO=<ID=PS,Number=1,Type=String,Description="ID of variant corresponding to parent snarl">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tsample1\tsample2
+chr1\t100\t>1>4\tA\tT\t60\t.\tLV=0\tGT\t0|1\t0|0
+chr1\t200\t>5>12\t${"ACGT".repeat(30)}\tC\t60\t.\tLV=0\tGT\t0|1\t1|1
+chr1\t210\t>6>8\tG\tA\t60\t.\tLV=1;PS=>5>12\tGT\t1|0\t.|.
+chr1\t250\t>9>11\tT\tTA\t60\t.\tLV=1;PS=>5>12\tGT\t0|0\t.|.
+chr1\t251\t>9>10\tA\tC\t60\t.\tLV=2;PS=>9>11\tGT\t1|0\t.|.
+chr1\t500\t>13>20\tACGT\tA\t60\t.\tLV=0\tGT\t1|1\t0|1
+chr1\t501\t>14>16\tC\tG\t60\t.\tLV=1;PS=>13>20\tGT\t0|0\t1|0
+` }]);
+// vcfbub writes the header too: show the records only
+const records = vcf => vcf.split("\n").filter(line => !line.startsWith("##")).join("\n");
+
+// Keep top-level bubbles only
+const top = await CLI.exec("vcfbub --max-level 0 --input var.vcf");
+document.getElementById("top").textContent = records(top.stdout);
+
+// Also remove bubbles with an allele longer than 100bp, and keep the bubbles directly inside them instead
+const popped = await CLI.exec("vcfbub --max-level 0 --max-allele-length 100 --input var.vcf");
+document.getElementById("popped").textContent = records(popped.stdout);
+</script>
+
+<h4>Output of <code>vcfbub --max-level 0</code>:</h4>
+<pre id="top">Loading...</pre>
+
+<h4>Output of <code>vcfbub --max-level 0 --max-allele-length 100</code>:</h4>
+<pre id="popped">Loading...</pre>

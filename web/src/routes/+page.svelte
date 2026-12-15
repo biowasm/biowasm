@@ -48,6 +48,7 @@ const USERS = [
 
 <svelte:head>
 	<title>Biowasm | Bioinformatics in the browser</title>
+	<meta name="description" content="Run samtools, bedtools, minimap2 and {NB_PACKAGES} other bioinformatics tools in the browser. Already compiled to WebAssembly and hosted on a free CDN." />
 </svelte:head>
 
 <!-- Jumbotron -->

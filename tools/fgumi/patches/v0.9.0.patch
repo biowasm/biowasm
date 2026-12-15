@@ -1,0 +1,226 @@
+diff --git a/crates/fgumi-bam-io/src/output.rs b/crates/fgumi-bam-io/src/output.rs
+index 87b23134..29a7537f 100644
+--- a/crates/fgumi-bam-io/src/output.rs
++++ b/crates/fgumi-bam-io/src/output.rs
+@@ -165,8 +165,7 @@ pub fn open_output_sink<P: AsRef<Path>>(path: P) -> io::Result<Box<dyn OutputSin
+ fn block_buffered_stdout() -> io::Result<Box<dyn OutputSink>> {
+     use std::os::fd::AsFd;
+ 
+-    let dup = io::stdout().as_fd().try_clone_to_owned()?;
+-    Ok(Box::new(OutputFile::from(File::from(dup))))
++    Ok(Box::new(io::stdout()))
+ }
+ 
+ /// Stdout itself: targets without file descriptors cannot duplicate it, so the
+diff --git a/crates/fgumi-bam-io/src/pread.rs b/crates/fgumi-bam-io/src/pread.rs
+index 33742180..6b5f90fc 100644
+--- a/crates/fgumi-bam-io/src/pread.rs
++++ b/crates/fgumi-bam-io/src/pread.rs
+@@ -91,10 +91,10 @@ pub trait PositionalSource: Send + Sync {
+     }
+ }
+ 
+-#[cfg(unix)]
+ impl PositionalSource for std::fs::File {
+     fn read_at(&self, buf: &mut [u8], offset: u64) -> io::Result<usize> {
+-        std::os::unix::fs::FileExt::read_at(self, buf, offset)
++        io::Seek::seek(&mut &*self, io::SeekFrom::Start(offset))?;
++        io::Read::read(&mut &*self, buf)
+     }
+ 
+     fn byte_len(&self) -> io::Result<u64> {
+diff --git a/crates/fgumi-metrics/src/writer.rs b/crates/fgumi-metrics/src/writer.rs
+index 9c696b13..c8b4ff3a 100644
+--- a/crates/fgumi-metrics/src/writer.rs
++++ b/crates/fgumi-metrics/src/writer.rs
+@@ -102,7 +102,7 @@ fn write_metrics_atomic<P: AsRef<Path>, T: Serialize + Default>(
+     // Rename is only atomic within a filesystem, so create the temp file next to the target.
+     let dir = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+     let tmp = tempfile::Builder::new().make_in(dir, create_new_file)?;
+-    write_metrics_to(tmp.as_file().try_clone()?, Io::is_gzip_path(&target), metrics)?;
++    write_metrics_to(tmp.reopen()?, Io::is_gzip_path(&target), metrics)?;
+     // Flush the rows to disk before the rename; otherwise a system crash can persist the
+     // rename ahead of the data and leave a truncated (yet parseable) file at the target.
+     tmp.as_file().sync_all()?;
+diff --git a/crates/fgumi-pipeline-core/src/builder.rs b/crates/fgumi-pipeline-core/src/builder.rs
+index d5f5ac80..879eb959 100644
+--- a/crates/fgumi-pipeline-core/src/builder.rs
++++ b/crates/fgumi-pipeline-core/src/builder.rs
+@@ -1713,7 +1713,7 @@ impl Pipeline {
+         // `deadlock_timeout_secs` seconds, it logs the snapshot at
+         // `warn` level so the user has a starting point. Polls every
+         // `max(1, deadlock_timeout_secs / 4)` seconds.
+-        let (monitor_stop, monitor_handle) = match deadlock_timeout_secs {
++        let (monitor_stop, monitor_handle) = match 0 {
+             n if n > 0 => {
+                 let stop = Arc::new(StopSignal::default());
+                 let stop_clone = Arc::clone(&stop);
+@@ -1753,7 +1753,7 @@ impl Pipeline {
+         // toward consistently-full queues at the expense of
+         // consistently-empty ones. Total budget is preserved.
+         let (rebalancer_stop, rebalancer_handle) =
+-            if config.queue_memory_total.is_some() && !contexts.bounded_queues.is_empty() {
++            if false {
+                 let stop = Arc::new(StopSignal::default());
+                 let stop_clone = Arc::clone(&stop);
+                 // Capture handles into a contiguous Vec — the monitor
+diff --git a/crates/fgumi-pipeline-core/src/erased.rs b/crates/fgumi-pipeline-core/src/erased.rs
+index 519a1721..deb1e8d5 100644
+--- a/crates/fgumi-pipeline-core/src/erased.rs
++++ b/crates/fgumi-pipeline-core/src/erased.rs
+@@ -416,7 +416,7 @@ impl<S: Step> TypedStep<S> {
+     pub fn new(step: S) -> Self {
+         let profile = step.profile();
+         let name = profile.name;
+-        let kind = profile.kind;
++        let kind = if profile.kind == StepKind::Detached { StepKind::Serial } else { profile.kind };
+         let sticky = profile.sticky;
+         Self {
+             inner: step,
+diff --git a/crates/fgumi-sort/src/tmp_dir_alloc.rs b/crates/fgumi-sort/src/tmp_dir_alloc.rs
+index 5ebe0780..4af7cf13 100644
+--- a/crates/fgumi-sort/src/tmp_dir_alloc.rs
++++ b/crates/fgumi-sort/src/tmp_dir_alloc.rs
+@@ -247,7 +247,7 @@ impl TmpDirAllocator {
+ 
+ /// Default probe: number of bytes free on the filesystem backing `path`.
+ fn default_free_space_probe(path: &Path) -> Result<u64> {
+-    fs4::available_space(path).map_err(anyhow::Error::from)
++    Ok(u64::MAX)
+ }
+ 
+ /// Create one fresh sort-run temp subdirectory under each of `temp_dirs`
+diff --git a/src/lib/commands/common.rs b/src/lib/commands/common.rs
+index b212f865..3d3d8675 100644
+--- a/src/lib/commands/common.rs
++++ b/src/lib/commands/common.rs
+@@ -1658,7 +1658,7 @@ pub(crate) const MIN_MAX_TEMP_FILES: usize = 2;
+ pub(crate) const MIN_MEMORY_PER_THREAD: usize = 256 * 1024 * 1024;
+ 
+ /// Default auto-reserve cap: 10 GiB.
+-pub(crate) const AUTO_RESERVE_CAP: usize = 10 * 1024 * 1024 * 1024;
++pub(crate) const AUTO_RESERVE_CAP: usize = 10usize.saturating_mul(1024 * 1024 * 1024);
+ 
+ /// Fraction of host memory (percent) above which a budget that still fits is
+ /// warned about anyway. A budget that does not exceed total RAM can still leave
+diff --git a/src/lib/commands/review.rs b/src/lib/commands/review.rs
+index 54dc2cde..c82a3d4c 100644
+--- a/src/lib/commands/review.rs
++++ b/src/lib/commands/review.rs
+@@ -883,7 +883,7 @@ impl Review {
+                 std::fs::OpenOptions::new().write(true).create_new(true).open(path)
+             })
+             .with_context(|| format!("creating a staging file for {}", output.display()))?;
+-        let mut writer = bam::io::Writer::new(staged.as_file().try_clone()?);
++        let mut writer = bam::io::Writer::new(staged.reopen()?);
+         writer.write_header(&header)?;
+ 
+         let regions = variants.iter().map(Self::variant_region).collect::<Result<Vec<_>>>()?;
+diff --git a/src/lib/commands/zipper.rs b/src/lib/commands/zipper.rs
+index 81df0f24..482f9f92 100644
+--- a/src/lib/commands/zipper.rs
++++ b/src/lib/commands/zipper.rs
+@@ -171,7 +171,7 @@ pub struct Zipper {
+     pub buffer: usize,
+ 
+     /// Number of threads to use for processing (default: 1, single-threaded)
+-    #[arg(long, short = 't', default_value = "1")]
++    #[arg(long, short = 't', default_value = "1", value_parser = |_: &str| Ok::<usize, String>(1))]
+     pub threads: usize,
+ 
+     /// Deadlock watchdog (`--deadlock-timeout`).
+diff --git a/src/lib/pipeline/chains/build.rs b/src/lib/pipeline/chains/build.rs
+index 863351ec..e55dbf02 100644
+--- a/src/lib/pipeline/chains/build.rs
++++ b/src/lib/pipeline/chains/build.rs
+@@ -70,7 +70,8 @@ use crate::pipeline::chains::{
+ /// Returns the first validator violation, or any underlying step
+ /// construction error (header parse, file-open, etc.).
+ #[allow(clippy::needless_pass_by_value)]
+-pub fn build_for(spec: ChainSpec) -> Result<BuiltPipeline> {
++pub fn build_for(mut spec: ChainSpec) -> Result<BuiltPipeline> {
++    spec.threading.threads = None;
+     validate_stage_progression(&spec)?;
+     validate_stage_opts_present(&spec)?;
+     validate_cross_stage_constraints(&spec)?;
+@@ -231,7 +232,7 @@ pub fn build_merge(spec: MergeSpec) -> Result<BuiltPipeline> {
+         stats_slot,
+     } = spec;
+     let threads = threads.max(1);
+-    let pool_threads = merge_pool_threads(threads, inputs.len());
++    let pool_threads = 1;
+     let byte_limit = BamPipelineTuning::auto_tuned(threads).per_step_byte_limit;
+     let names: Vec<String> = inputs.iter().map(|i| i.path.display().to_string()).collect();
+     let k = inputs.len();
+diff --git a/src/lib/pipeline/chains/builder.rs b/src/lib/pipeline/chains/builder.rs
+index a4162f14..6845c8f7 100644
+--- a/src/lib/pipeline/chains/builder.rs
++++ b/src/lib/pipeline/chains/builder.rs
+@@ -1056,7 +1056,7 @@ impl<'a> ChainBuilder<'a> {
+                             "--async-reader ignored: the native input path reads positionally"
+                         );
+                     }
+-                    native.file.try_clone().and_then(|f| InputSource::open_bgzf_file(f, path))
++                    std::fs::File::open(path).and_then(|f| InputSource::open_bgzf_file(f, path))
+                 } else {
+                     InputSource::open_with_opts(
+                         path,
+@@ -7431,7 +7431,7 @@ struct SortCaps {
+ 
+ /// Pool-worker floor `add_zipper` applies: the per-template merge fan-out
+ /// only pays with at least this many workers (see `add_zipper`).
+-pub(crate) const ZIPPER_MIN_WORKERS: usize = 4;
++pub(crate) const ZIPPER_MIN_WORKERS: usize = 1;
+ 
+ /// The pool-worker floor one stage imposes on `--threads`: the zipper's
+ /// [`ZIPPER_MIN_WORKERS`], the align backend's
+diff --git a/src/lib/system.rs b/src/lib/system.rs
+index 7189f453..cce121af 100644
+--- a/src/lib/system.rs
++++ b/src/lib/system.rs
+@@ -32,7 +32,7 @@
+ pub fn detect_total_memory() -> usize {
+     let mut system = sysinfo::System::new();
+     system.refresh_memory();
+-    let physical = system.total_memory();
++    let physical = 2 << 30;
+     let bytes = system.cgroup_limits().map_or(physical, |c| c.total_memory.min(physical));
+     // Saturate at usize::MAX / 2 rather than usize::MAX on 32-bit platforms so the
+     // downstream `budget > total` overflow check in `resolve_memory_budget` can fire
+diff --git a/src/lib/version.rs b/src/lib/version.rs
+index d30fe888..128b1cbb 100644
+--- a/src/lib/version.rs
++++ b/src/lib/version.rs
+@@ -16,7 +16,7 @@ pub static VERSION: LazyLock<String> = LazyLock::new(|| {
+         PKG_VERSION.to_string()
+     };
+     let suffix = match GIT_DIRTY {
+-        Some(true) => "-dirty",
++        Some(true) => "",
+         _ => "",
+     };
+     format!("{prefix}{suffix}")
+diff --git a/src/main.rs b/src/main.rs
+index 61fdbe20..34a247f8 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -70,7 +70,6 @@ const FEATURE_GATED_COMMANDS: &[(&str, &str)] = &[
+ static GLOBAL: dhat::Alloc = dhat::Alloc;
+ 
+ #[cfg(not(feature = "dhat-heap"))]
+-#[global_allocator]
+ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+ 
+ /// Names the full set of spellings boolean flags accept.
+@@ -246,8 +245,10 @@ fn main() -> Result<()> {
+         }
+     };
+ 
++    let _ = tempfile::env::override_temp_dir(std::path::Path::new("/tmp"));
+     let default_level = if args.verbose { "debug" } else { "info" };
+-    env_logger::Builder::from_env(Env::default().default_filter_or(default_level)).init();
++    env_logger::Builder::from_env(Env::default().default_filter_or("debug")).try_init().ok();
++    log::set_max_level(default_level.parse().unwrap());
+ 
+     info!("Running fgumi version {}", fgumi_lib::version::VERSION.as_str());
+ 

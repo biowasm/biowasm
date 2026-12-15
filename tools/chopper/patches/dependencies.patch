@@ -1,0 +1,71 @@
+--- a/minimap2-0.1.31+minimap2.2.30/src/lib.rs
++++ b/minimap2-0.1.31+minimap2.2.30/src/lib.rs
+@@ -64,7 +64,6 @@
+ use std::path::Path;
+ use std::sync::Arc;
+ 
+-use std::os::unix::ffi::OsStrExt;
+ 
+ use libc::c_void;
+ use minimap2_sys::*;
+@@ -754,7 +753,7 @@
+     where
+         P: AsRef<Path>,
+     {
+-        let path_str = match std::ffi::CString::new(path.as_ref().as_os_str().as_bytes()) {
++        let path_str = match std::ffi::CString::new(path.as_ref().as_os_str().as_encoded_bytes()) {
+             Ok(path) => path,
+             Err(_) => {
+                 return Err("Invalid Path for Index");
+--- a/minimap2-sys-0.1.30+minimap2.2.30/Cargo.toml
++++ b/minimap2-sys-0.1.30+minimap2.2.30/Cargo.toml
+@@ -68,7 +68,6 @@
+ name = "minimap2_sys"
+ crate-type = [
+     "staticlib",
+-    "cdylib",
+     "rlib",
+ ]
+ path = "src/lib.rs"
+--- a/minimap2-sys-0.1.30+minimap2.2.30/build.rs
++++ b/minimap2-sys-0.1.30+minimap2.2.30/build.rs
+@@ -48,6 +48,9 @@
+     }
+ 
+     cc.file("minimap2/ksw2_ll_sse.c");
++    cc.file("minimap2/ksw2_extz2_sse.c");
++    cc.file("minimap2/ksw2_extd2_sse.c");
++    cc.file("minimap2/ksw2_exts2_sse.c");
+ 
+     #[cfg(not(feature = "noopt"))]
+     target_specific(&mut cc);
+--- a/minimap2-sys-0.1.30+minimap2.2.30/minimap2/kthread.c
++++ b/minimap2-sys-0.1.30+minimap2.2.30/minimap2/kthread.c
+@@ -48,7 +48,7 @@
+ 	}
+ 	while ((i = steal_work(w->t)) >= 0)
+ 		w->t->func(w->t->data, i, w - w->t->w);
+-	pthread_exit(0);
++	return 0;
+ }
+ 
+ void kt_for(int n_threads, void (*func)(void*,long,int), void *data, long n)
+@@ -124,7 +124,7 @@
+ 		pthread_cond_broadcast(&p->cv);
+ 		pthread_mutex_unlock(&p->mutex);
+ 	}
+-	pthread_exit(0);
++	return 0;
+ }
+ 
+ void kt_pipeline(int n_threads, void *(*func)(void*, int, void*), void *shared_data, int n_steps)
+@@ -150,8 +150,7 @@
+ 	}
+ 
+ 	tid = (pthread_t*)calloc(n_threads, sizeof(pthread_t));
+-	for (i = 0; i < n_threads; ++i) pthread_create(&tid[i], 0, ktp_worker, &aux.workers[i]);
+-	for (i = 0; i < n_threads; ++i) pthread_join(tid[i], 0);
++	ktp_worker(&aux.workers[0]);
+ 	free(tid); free(aux.workers);
+ 
+ 	pthread_mutex_destroy(&aux.mutex);

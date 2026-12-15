@@ -1,0 +1,115 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["rasusa/5.1.1"]);
+
+// 16 reads from a 100 bp genome (about 4x coverage), and the same reads aligned to it
+const reads = `@read1
+CATTGGAACGATAAATGTGACCATCAT
++
+IIIIIIIIIIIIIIIIIIIIIIIIIII
+@read2
+TGGAACGATAAATGTGACCATCAT
++
+IIIIIIIIIIIIIIIIIIIIIIII
+@read3
+GGAACGATAAATGTGACCATCATATCG
++
+IIIIIIIIIIIIIIIIIIIIIIIIIII
+@read4
+GAACGATAAATGTGACCATCATATCG
++
+IIIIIIIIIIIIIIIIIIIIIIIIII
+@read5
+ATGTGACCATCATATCGCCAATAT
++
+IIIIIIIIIIIIIIIIIIIIIIII
+@read6
+TGTGACCATCATATCGCCAATATAT
++
+IIIIIIIIIIIIIIIIIIIIIIIII
+@read7
+GACCATCATATCGCCAATATATT
++
+IIIIIIIIIIIIIIIIIIIIIII
+@read8
+CGCCAATATATTTTGGACTA
++
+IIIIIIIIIIIIIIIIIIII
+@read9
+ATATATTTTGGACTATTCCCCTCA
++
+IIIIIIIIIIIIIIIIIIIIIIII
+@read10
+GGACTATTCCCCTCAAGTCCGGA
++
+IIIIIIIIIIIIIIIIIIIIIII
+@read11
+GACTATTCCCCTCAAGTCCGGA
++
+IIIIIIIIIIIIIIIIIIIIII
+@read12
+TCCCCTCAAGTCCGGAGGGA
++
+IIIIIIIIIIIIIIIIIIII
+@read13
+CCCCTCAAGTCCGGAGGGAACTCGCAATT
++
+IIIIIIIIIIIIIIIIIIIIIIIIIIIII
+@read14
+AGTCCGGAGGGAACTCGCAATT
++
+IIIIIIIIIIIIIIIIIIIIII
+@read15
+AGTCCGGAGGGAACTCGCAATTCGGTT
++
+IIIIIIIIIIIIIIIIIIIIIIIIIII
+@read16
+GAGGGAACTCGCAATTCGGTTC
++
+IIIIIIIIIIIIIIIIIIIIII
+`;
+const alignments = `@HD	VN:1.6	SO:coordinate
+@SQ	SN:ref	LN:100
+read1	0	ref	4	60	27M	*	0	0	CATTGGAACGATAAATGTGACCATCAT	IIIIIIIIIIIIIIIIIIIIIIIIIII
+read2	0	ref	7	60	24M	*	0	0	TGGAACGATAAATGTGACCATCAT	IIIIIIIIIIIIIIIIIIIIIIII
+read3	0	ref	8	60	27M	*	0	0	GGAACGATAAATGTGACCATCATATCG	IIIIIIIIIIIIIIIIIIIIIIIIIII
+read4	0	ref	9	60	26M	*	0	0	GAACGATAAATGTGACCATCATATCG	IIIIIIIIIIIIIIIIIIIIIIIIII
+read5	0	ref	18	60	24M	*	0	0	ATGTGACCATCATATCGCCAATAT	IIIIIIIIIIIIIIIIIIIIIIII
+read6	0	ref	19	60	25M	*	0	0	TGTGACCATCATATCGCCAATATAT	IIIIIIIIIIIIIIIIIIIIIIIII
+read7	0	ref	22	60	23M	*	0	0	GACCATCATATCGCCAATATATT	IIIIIIIIIIIIIIIIIIIIIII
+read8	0	ref	33	60	20M	*	0	0	CGCCAATATATTTTGGACTA	IIIIIIIIIIIIIIIIIIII
+read9	0	ref	38	60	24M	*	0	0	ATATATTTTGGACTATTCCCCTCA	IIIIIIIIIIIIIIIIIIIIIIII
+read10	0	ref	47	60	23M	*	0	0	GGACTATTCCCCTCAAGTCCGGA	IIIIIIIIIIIIIIIIIIIIIII
+read11	0	ref	48	60	22M	*	0	0	GACTATTCCCCTCAAGTCCGGA	IIIIIIIIIIIIIIIIIIIIII
+read12	0	ref	54	60	20M	*	0	0	TCCCCTCAAGTCCGGAGGGA	IIIIIIIIIIIIIIIIIIII
+read13	0	ref	55	60	29M	*	0	0	CCCCTCAAGTCCGGAGGGAACTCGCAATT	IIIIIIIIIIIIIIIIIIIIIIIIIIIII
+read14	0	ref	62	60	22M	*	0	0	AGTCCGGAGGGAACTCGCAATT	IIIIIIIIIIIIIIIIIIIIII
+read15	0	ref	62	60	27M	*	0	0	AGTCCGGAGGGAACTCGCAATTCGGTT	IIIIIIIIIIIIIIIIIIIIIIIIIII
+read16	0	ref	68	60	22M	*	0	0	GAGGGAACTCGCAATTCGGTTC	IIIIIIIIIIIIIIIIIIIIII
+`;
+await CLI.mount([
+	{ name: "reads.fq", data: reads },
+	{ name: "aln.sam", data: alignments }
+]);
+
+// Subsample the reads to 2x coverage of the genome; the seed makes the choice reproducible
+await CLI.exec("rasusa reads --seed 1 --coverage 2 --genome-size 100 -o coverage.fq reads.fq");
+document.getElementById("coverage").textContent = await CLI.cat("coverage.fq");
+
+// Or keep a fixed number of reads
+await CLI.exec("rasusa reads --seed 1 --num 3 -o num.fq reads.fq");
+document.getElementById("num").textContent = await CLI.cat("num.fq");
+
+// Subsample the alignments to a depth of 2 (also reads BAM and CRAM)
+await CLI.exec("rasusa aln --seed 1 --coverage 2 -o depth.sam aln.sam");
+document.getElementById("depth").textContent = await CLI.cat("depth.sam");
+</script>
+
+<h4>Output of <code>rasusa reads --seed 1 --coverage 2 --genome-size 100</code>:</h4>
+<pre id="coverage">Loading...</pre>
+
+<h4>Output of <code>rasusa reads --seed 1 --num 3</code>:</h4>
+<pre id="num">Loading...</pre>
+
+<h4>Output of <code>rasusa aln --seed 1 --coverage 2</code>:</h4>
+<pre id="depth">Loading...</pre>

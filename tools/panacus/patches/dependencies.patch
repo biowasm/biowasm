@@ -1,0 +1,20 @@
+--- a/rustc-serialize-0.3.25/src/serialize.rs
++++ b/rustc-serialize-0.3.25/src/serialize.rs
+@@ -1356,7 +1356,7 @@
+ }
+ 
+ impl Encodable for path::Path {
+-    #[cfg(target_os = "redox")]
++    #[cfg(target_os = "wasi")]
+     fn encode<S: Encoder>(&self, e: &mut S) -> Result<(), S::Error> {
+         self.as_os_str().to_str().unwrap().encode(e)
+     }
+@@ -1380,7 +1380,7 @@
+ }
+ 
+ impl Decodable for path::PathBuf {
+-    #[cfg(target_os = "redox")]
++    #[cfg(target_os = "wasi")]
+     fn decode<D: Decoder>(d: &mut D) -> Result<path::PathBuf, D::Error> {
+         let string: String = try!(Decodable::decode(d));
+         let s: OsString = OsString::from(string);

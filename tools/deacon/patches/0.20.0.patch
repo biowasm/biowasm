@@ -1,0 +1,127 @@
+diff --git a/src/filter_io.rs b/src/filter_io.rs
+index 4adad3f..afdf3a7 100644
+--- a/src/filter_io.rs
++++ b/src/filter_io.rs
+@@ -39,7 +39,7 @@ trait OutputWriter: Write + Send {
+ impl<W: Write + Send> OutputWriter for BufWriter<W> {}
+ 
+ impl<W: Write + Send + 'static> OutputWriter
+-    for gzp::par::compress::ParCompress<'static, gzp::deflate::Gzip, W>
++    for gzp::syncz::SyncZ<flate2::write::GzEncoder<W>>
+ {
+     fn finish(&mut self) -> io::Result<()> {
+         gzp::ZWriter::finish(self)
+@@ -711,7 +711,7 @@ pub(crate) fn open_cbq(path: &Path) -> Result<Option<cbq::MmapReader>> {
+     let mut magic = Vec::with_capacity(64);
+     file.take(64).read_to_end(&mut magic)?;
+     match BinseqFormat::sniff(&magic) {
+-        Some(BinseqFormat::Cbq) => {
++        Some(BinseqFormat::Cbq) if usize::BITS == 64 => {
+             // The mmap reader slices header and footer unchecked, so guard the length
+             let min_len = (std::mem::size_of::<cbq::FileHeader>()
+                 + std::mem::size_of::<cbq::IndexFooter>()) as u64;
+@@ -810,6 +810,9 @@ fn validate_input_output(
+     if layout.format == Format::Cbq && config.interleaved {
+         anyhow::bail!("CBQ input does not support --interleaved");
+     }
++    if output_format == Format::Cbq && usize::BITS < 64 {
++        anyhow::bail!("CBQ output is not supported");
++    }
+     if output_format == Format::Cbq && config.output2_path.is_some() {
+         anyhow::bail!("CBQ output does not support OUTPUT2; CBQ pairing is native");
+     }
+@@ -992,15 +995,11 @@ fn get_writer(
+     match path.to_string_lossy().as_ref() {
+         p if p.ends_with(".gz") => {
+             use gzp::deflate::Gzip;
+-            use gzp::par::compress::ParCompressBuilder;
++            use gzp::syncz::SyncZBuilder;
+ 
+             // Use the calculated number of threads for gzip compression
+-            let writer = ParCompressBuilder::<Gzip>::new()
++            let writer = SyncZBuilder::<Gzip, _>::new()
+                 .compression_level(gzp::Compression::new(compression_level as u32))
+-                .buffer_size(1024 * 1024) // 1MB buf
+-                .unwrap()
+-                .num_threads(compression_threads)
+-                .unwrap()
+                 .from_writer(buffered_file);
+             Ok(Box::new(writer))
+         }
+@@ -1592,7 +1591,7 @@ pub fn filter_files(
+     )?;
+ 
+     // Process based on input type - use filtering threads (already calculated above)
+-    let num_threads = filtering_threads;
++    let num_threads = 1;
+ 
+     match input {
+         Input::Cbq(reader) => {
+diff --git a/src/index_ops.rs b/src/index_ops.rs
+index 6236c0a..22820fa 100644
+--- a/src/index_ops.rs
++++ b/src/index_ops.rs
+@@ -551,7 +551,7 @@ pub fn build(config: &BuildConfig) -> Result<()> {
+         }
+     } else {
+         let reader = reader_with_inferred_batch_size(path)?;
+-        reader.process_parallel(&mut processor, config.threads as usize)?;
++        reader.process_parallel(&mut processor, 1)?;
+     }
+     let global_stats = Arc::into_inner(processor.global_stats).expect("workers still hold stats");
+     let global_minimizers_u64 =
+@@ -779,7 +779,7 @@ fn stream_diff_fastx(
+         global_hits: global_hits.clone(),
+     };
+ 
+-    reader.process_parallel(&mut processor, threads as usize)?;
++    reader.process_parallel(&mut processor, 1)?;
+     drop(processor);
+ 
+     let stats = global_stats.lock().clone();
+diff --git a/src/main.rs b/src/main.rs
+index a0e9017..266d511 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -371,23 +371,24 @@ fn main() -> Result<()> {
+ 
+     let cli = Cli::parse();
+ 
+-    tracing_subscriber::fmt()
++    let _log = tracing::subscriber::set_default(tracing_subscriber::fmt()
+         .compact()
+         .with_target(false)
+         .with_writer(std::io::stderr)
+-        .with_ansi(std::io::stderr().is_terminal())
++        .with_ansi(false)
+         .with_max_level(if cli.quiet { Level::WARN } else { Level::INFO })
+         .with_timer(tracing_subscriber::fmt::time::ChronoLocal::new(
+             "%H:%M:%S".to_string(),
+         ))
+-        .init();
++        .finish());
+ 
+     // Warn if built without AVX2 or NEON
+-    #[cfg(not(any(target_feature = "avx2", target_feature = "neon")))]
++    #[cfg(not(any(target_feature = "avx2", target_feature = "neon", target_feature = "simd128")))]
+     warn!(
+         "SIMD acceleration is unavailable. For best performance, compile with `RUSTFLAGS=\"-C target-cpu=native\" cargo build --release`"
+     );
+ 
++    anyhow::ensure!(!cli.use_server && !matches!(cli.command, Command::Server { .. }), "The server is not available in WebAssembly builds");
+     if let Command::Server {
+         command: ServerCommand::Start { threads },
+     } = &cli.command
+diff --git a/src/server.rs b/src/server.rs
+index 5f6ee4e..15b259f 100644
+--- a/src/server.rs
++++ b/src/server.rs
+@@ -5,7 +5,7 @@ use anyhow::{Context, Result};
+ use deacon::{Index, filter_files, load_filter_index};
+ use serde::{Deserialize, Serialize};
+ use std::io::{Read, Write};
+-use std::os::unix::net::{UnixListener, UnixStream};
++use std::net::{TcpListener as UnixListener, TcpStream as UnixStream};
+ use std::path::PathBuf;
+ use std::sync::Arc;
+ use std::time::Instant;

@@ -38,6 +38,7 @@ $: activeHash = $page.url.hash || NAV[0].href;
 
 <svelte:head>
 	<title>Documentation | Biowasm</title>
+	<meta name="description" content="How to run samtools, bedtools, minimap2 and other bioinformatics tools in the browser with biowasm and Aioli: code examples, the Aioli API and self-hosting." />
 </svelte:head>
 
 <div class="docs-layout mb-5">
@@ -81,8 +82,11 @@ $: activeHash = $page.url.hash || NAV[0].href;
 	<p>
 		Say you're building a web app that analyzes sequencing data by parsing user-provided <a href="https://en.wikipedia.org/wiki/Binary_Alignment_Map" target="_blank">BAM files</a>. On the command-line, you would use the program <a href="http://www.htslib.org/" target="_blank">samtools</a> to parse these files; with biowasm, you can write a few lines of code and run <code>samtools</code> directly in the browser:
 	</p>
+	<!-- Server-rendered as plain code so crawlers see it -->
 	{#if browser}
 		<Playground code={codeSimple} /><br />
+	{:else}
+		<CodeBlock code={codeSimple} />
 	{/if}
 	<p>
 		Note that we ran <code>samtools view</code> on a sample file <code>/samtools/examples/toy.sam</code> that comes preloaded with biowasm for testing purposes.
@@ -98,6 +102,8 @@ $: activeHash = $page.url.hash || NAV[0].href;
 	</Alert>
 	{#if browser}
 		<Playground code={codeUserFiles} /><br />
+	{:else}
+		<CodeBlock code={codeUserFiles} />
 	{/if}
 
 	<!-- Process remote files -->
@@ -110,6 +116,8 @@ $: activeHash = $page.url.hash || NAV[0].href;
 	</Alert>
 	{#if browser}
 		<Playground code={codeRemoteFiles} /><br />
+	{:else}
+		<CodeBlock code={codeRemoteFiles} />
 	{/if}
 
 	<!-- Multiple tools -->
@@ -119,6 +127,8 @@ $: activeHash = $page.url.hash || NAV[0].href;
 	</p>
 	{#if browser}
 		<Playground code={codeMultipleTools} /><br />
+	{:else}
+		<CodeBlock code={codeMultipleTools} />
 	{/if}
 
 

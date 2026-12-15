@@ -1,0 +1,43 @@
+diff --git a/src/main.rs b/src/main.rs
+index 692ae8d..a1aa5b6 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -34,7 +34,7 @@ mod stack;
+ mod util;
+ 
+ fn main() -> Result<()> {
+-    env_logger::init();
++    env_logger::try_init().ok();
+ 
+     let params = cli::Command::parse();
+ 
+@@ -74,7 +74,7 @@ fn main() -> Result<()> {
+ 
+     rayon::ThreadPoolBuilder::new()
+         .num_threads(params.threads.or(Some(1usize)).unwrap())
+-        .build_global()?;
++        .build_global().ok();
+     reads2badregion.compute_all_bad_part();
+ 
+     for read in reads2badregion.get_reads() {
+@@ -119,7 +119,7 @@ fn main() -> Result<()> {
+     if let Some(on_disk_path) = params.ondisk {
+         let path = std::path::PathBuf::from(on_disk_path);
+         if path.is_dir() {
+-            remove_dir_all::remove_dir_all(&path).with_context(|| anyhow!("We failed to remove file {:?}, yacrd finish analysis but temporary file isn't removed", path.clone()))?;
++            remove_dir_all::remove_dir_all(&path).or_else(|_| remove_dir_all::remove_dir_all(&path)).with_context(|| anyhow!("We failed to remove file {:?}, yacrd finish analysis but temporary file isn't removed", path.clone()))?;
+         }
+ 
+         if let Some(parent_path) = path.parent() {
+diff --git a/src/stack.rs b/src/stack.rs
+index 69dd88c..c5ae5e4 100644
+--- a/src/stack.rs
++++ b/src/stack.rs
+@@ -150,7 +150,6 @@ impl BadPart for FromOverlap {
+ 
+             self.buffer.extend(
+                 new.drain()
+-                    .par_bridge()
+                     .map(|(k, v)| (k, (FromOverlap::compute_bad_part(v.0, v.1, coverage), v.1)))
+                     .collect::<reads2ovl::MapReads2Ovl>(),
+             );

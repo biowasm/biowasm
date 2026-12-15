@@ -1,0 +1,34 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["tidk/0.5.1"], {
+	printInterleaved: false
+});
+
+// Two toy chromosomes: chr1 has 120 copies of the telomeric repeat at both ends (CCCTAA at its start, TTAGGG at its end), chr2 only at its start
+const telomere = "CCCTAA".repeat(120);
+await CLI.mount([{
+	name: "genome.fa",
+	data: `>chr1\n${telomere}AGACTTTCAAAGATATGCTGGGTAGAGGTCGAGGTTATTATTTGTTACCAATTCTCATTGTGTTTCGGAACTTGCGTTTTAGGTATGTCTTAGTGACTCTAAATACCAAGGCAGTCCTCGATCCGTTCCTAATAAGGAATGGTGATTCCCTGTCATACCAATCTACCCCCTGTTATGCGCGTTTGTCGTTAGACCAATGTCAGCGCAGCGGCAGATCAAGCAGGAGGCGGAATGTAAACA${"TTAGGG".repeat(120)}\n>chr2\n${telomere}GGACTGGACAACGCTCCGATCAAGTACCTGGGGTGTGGATCATGGTCGGTGCATAGTAGTGGGCACGTACATCCTCCGTCGGTCCCCCAAGGCCGGCTCCACCTTAGCGATTCGCATAAAGGGACCATTCCCCTCGCTTTGCGTTACCAAGCACCTCTACGGGTATTGGTCACCGTTAGGATTGAGGAAAATATTTACGCAATACGAAAAGCGTCGTCTCGTATCCTCATTTATCTATCG\n`
+}]);
+
+// Find the repeat unit, reported in its canonical form. --distance 0.5 looks at whole sequences instead of the 1% at each end
+const explore = await CLI.exec("tidk explore --distance 0.5 genome.fa");
+document.getElementById("explore").textContent = explore.stdout;
+
+// Count that repeat on both strands, in 240bp windows along each sequence
+await CLI.exec("tidk search --string TTAGGG --window 240 --output genome --dir . genome.fa");
+document.getElementById("search").textContent = await CLI.cat("genome_telomeric_repeat_windows.tsv");
+
+// Plot the windows as an SVG
+await CLI.exec("tidk plot --tsv genome_telomeric_repeat_windows.tsv --output genome");
+document.getElementById("plot").innerHTML = await CLI.cat("genome.svg");
+</script>
+
+<h4>Output of <code>tidk explore --distance 0.5 genome.fa</code>:</h4>
+<pre id="explore">Loading...</pre>
+
+<h4>Contents of <code>genome_telomeric_repeat_windows.tsv</code> after <code>tidk search --string TTAGGG --window 240</code>:</h4>
+<pre id="search">Loading...</pre>
+
+<h4>The plot in <code>genome.svg</code> after <code>tidk plot</code>:</h4>
+<div id="plot">Loading...</div>

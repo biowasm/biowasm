@@ -1,13 +1,14 @@
 <script context="module">
 import { browser } from "$app/environment";
 import { Badge, Icon, ListGroup, ListGroupItem, Tooltip } from "@sveltestrap/sveltestrap";
-import { getToolURL, getFileSize, formatSize } from "$lib/utils";
+import { getToolURL, getFileSize, formatSize, withStgEnv } from "$lib/utils";
 const codeSamples = import.meta.glob("@/tools/**/examples/**/*.html", { query: "?raw", import: "default", eager: true });  // Import code samples dynamically!
 </script>
 
 <script>
 import * as ZipJS from "@zip.js/zip.js";
 import Playground from "$components/Playground.svelte";
+import CodeBlock from "$components/CodeBlock.svelte";
 
 export let data;
 let busyDownload = false;
@@ -19,24 +20,6 @@ $: ({ tool, version, usedBy } = data);
 $: code = codeSamples[`../tools/${tool.name}/examples/${version.branch}.html`];
 $: codeSample = isStg && code ? withStgEnv(code) : code;
 $: wasiPrograms = (tool.programs || [tool.name]).filter(program => getFileSize(tool.name, version.version, `${program}.wasi.wasm`));
-
-// Add `env: "stg"` to the Aioli config, whether or not the sample already passes options
-function withStgEnv(code) {
-	const start = code.indexOf("new Aioli([");
-	if(start === -1)
-		return code;
-
-	// The tools array holds no nested arrays, so the next "]" closes it
-	const end = code.indexOf("]", start + "new Aioli([".length);
-	if(end === -1)
-		return code;
-
-	const rest = code.slice(end + 1);
-	const options = rest.match(/^\s*,\s*\{/);
-	if(options)
-		return code.slice(0, end + 1) + options[0] + ` env: "stg",` + rest.slice(options[0].length);
-	return code.slice(0, end + 1) + `, { env: "stg" }` + rest;
-}
 
 // What this program costs to download in total
 function programSize(program) {
@@ -74,17 +57,22 @@ async function downloadAsZip(program) {
 </script>
 
 <!-- Description -->
-<p class="lead">
+<p class="text-muted">
 	{tool.description}
 </p>
 
-<!-- Sample Code (use `browser` check to skip SSR) -->
-{#if browser && codeSample}
-	<h5 class="mt-4">Sample Code</h5>
-	<!-- Re-render Playground component when change tool -->
-	{#key tool}
-		<Playground code={codeSample} />
-	{/key}
+<!-- Sample Code -->
+{#if codeSample}
+	<h5 class="mt-4">Run {tool.name} in the browser</h5>
+	{#if browser}
+		<!-- Re-render Playground component when change tool -->
+		{#key tool}
+			<Playground code={codeSample} />
+		{/key}
+	{:else}
+		<!-- Server-rendered so crawlers see the code -->
+		<CodeBlock code={codeSample} />
+	{/if}
 {/if}
 
 <!-- List who relies on this package -->

@@ -1,0 +1,144 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 60b2d95..1d50cbe 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -792,9 +792,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "iana-time-zone"
+-version = "0.1.60"
++version = "0.1.61"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e7ffbb5a1b541ea2561f8c41c087286cc091e21e556a4f09a8f6cbf17b69b141"
++checksum = "235e081f3925a06703c2d0117ea8b91f042756fd6e7a6e5d901e8ca1a996b220"
+ dependencies = [
+  "android_system_properties",
+  "core-foundation-sys",
+@@ -1029,8 +1029,6 @@ dependencies = [
+ [[package]]
+ name = "mmft"
+ version = "0.6.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "12ac41456e03eeda7943713bab732352f67521f036883376dce64b5439b0a622"
+ dependencies = [
+  "anyhow",
+  "flate2",
+diff --git a/Cargo.toml b/Cargo.toml
+index 78857d3..1fce6e8 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -31,7 +31,7 @@ bio = "2.0.3"
+ # downloading and building the database. TLS through rustls rather than the system's OpenSSL, so
+ # the binaries run whatever OpenSSL a system has (or none); certificates from the system's store
+ # and Mozilla's bundled roots
+-reqwest = { version = "0.12.7", default-features = false, features = ["blocking", "json", "charset", "http2", "macos-system-configuration", "rustls-tls-webpki-roots", "rustls-tls-native-roots"] }
++reqwest = { version = "0.12.7", optional = true, default-features = false, features = ["blocking", "json", "charset", "http2", "macos-system-configuration", "rustls-tls-webpki-roots", "rustls-tls-native-roots"] }
+ dirs = "5.0.1"
+ base64 = "0.22.1"
+ # sequence name filters in caps
+diff --git a/src/build.rs b/src/build.rs
+index 9a1aa68..9997343 100644
+--- a/src/build.rs
++++ b/src/build.rs
+@@ -45,6 +45,7 @@ pub fn get_database_path() -> Result<PathBuf> {
+ 
+ // Fetch the data from the github repository
+ // return the sha and the data
++#[cfg(feature = "reqwest")]
+ pub fn fetch_and_save_data() -> Result<()> {
+     eprintln!("tidk build: fetching and saving data from the remote repository.");
+     // Define the URL for the dataset
+diff --git a/src/caps.rs b/src/caps.rs
+index 0a305cb..a069bf1 100644
+--- a/src/caps.rs
++++ b/src/caps.rs
+@@ -234,9 +234,9 @@ pub fn caps(matches: &clap::ArgMatches) -> Result<()> {
+         .expect("defaulted by clap");
+     if threads > 0 {
+         rayon::ThreadPoolBuilder::new()
+-            .num_threads(threads)
++            .num_threads(1).use_current_thread()
+             .build_global()
+-            .context("could not set up the thread pool")?;
++            .ok();
+     }
+ 
+     // windows; telomeres are called later, once the unit is known. With
+diff --git a/src/clades.rs b/src/clades.rs
+index 0ba73a8..8bf6a3f 100644
+--- a/src/clades.rs
++++ b/src/clades.rs
+@@ -95,8 +95,7 @@ impl TelomereSeq {
+ /// and only return a list of clades.
+ pub fn get_clades() -> Result<Vec<String>> {
+     // open from disk
+-    let path = get_database_path()?;
+-    let mut rdr = csv::Reader::from_path(path)?;
++    let mut rdr = csv::Reader::from_reader(&include_bytes!("../clades/curated.csv")[..]);
+ 
+     let mut out = vec![];
+ 
+@@ -119,9 +118,8 @@ pub fn get_clades() -> Result<Vec<String>> {
+ /// given a clade name, keeping repeats found in at least
+ /// `min_species` species of the clade.
+ pub fn return_telomere_sequence(clade: String, min_species: usize) -> Result<TelomereSeq> {
+-    let path = get_database_path()?;
+     // read the csv file
+-    let mut rdr = csv::Reader::from_path(path)?;
++    let mut rdr = csv::Reader::from_reader(&include_bytes!("../clades/curated.csv")[..]);
+ 
+     // iterate over records, if they match the clade
+     // push all the sequences into a TelomereSeq object
+diff --git a/src/explore.rs b/src/explore.rs
+index d6cd494..c855d8b 100644
+--- a/src/explore.rs
++++ b/src/explore.rs
+@@ -237,9 +237,9 @@ fn explore_lengths(
+     let arm =
+         |length: usize| ((length as f64 * dist_from_chromosome_end).ceil() as usize).min(length);
+     let indexed = dist_from_chromosome_end < 0.25;
+-    let (batches, read) = sync_channel::<Vec<input::Regions>>(1);
++    let (batches, read) = std::sync::mpsc::channel::<Vec<input::Regions>>();
+     std::thread::scope(|scope| -> Result<()> {
+-        let reading = scope.spawn(move || {
++        let reading = (move || {
+             let (mut batch, mut bases) = (Vec::new(), 0);
+             let stopped = || anyhow::anyhow!("explore stopped reading");
+             input::each_region(
+@@ -262,12 +262,12 @@ fn explore_lengths(
+                 },
+             )?;
+             batches.send(batch).map_err(|_| stopped())
+-        });
++        })();
+         // each batch is a task of its own, so threads go on to the next
+         // batch without waiting for the last record of this one; at most
+         // IN_FLIGHT batches are held at once (a slot is taken per batch, and
+         // freed when it has been explored)
+-        let (slots, freed) = sync_channel::<()>(IN_FLIGHT);
++        let (slots, freed) = std::sync::mpsc::channel::<()>();
+         let (freed, exploring) = (&Mutex::new(freed), &exploring);
+         rayon::in_place_scope(|tasks| {
+             for batch in read {
+@@ -278,7 +278,7 @@ fn explore_lengths(
+                 });
+             }
+         });
+-        reading.join().expect("the reading thread panicked")
++        reading
+     })?;
+ 
+     let Exploring { kept, found, .. } = exploring;
+diff --git a/src/main.rs b/src/main.rs
+index 534d808..86eb4ea 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -381,7 +381,7 @@ fn main() -> Result<()> {
+             plot::plot(matches)?;
+         }
+         Some(("build", _)) => {
+-            build::fetch_and_save_data()?;
++            anyhow::bail!("tidk build needs the network: this build has the database built in");
+         }
+         _ => {
+             unreachable!()

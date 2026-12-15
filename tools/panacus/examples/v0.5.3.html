@@ -1,0 +1,25 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["panacus/0.5.3"], {
+	printInterleaved: false
+});
+
+// A pangenome graph of 5 haplotypes from 3 samples (P and W lines): 2 SNPs, 2 indels and a tail only sampleC has
+await CLI.mount([
+	{ name: "graph.gfa", data: "H\tVN:Z:1.1\nS\t1\tGATTACA\nS\t2\tT\nS\t3\tC\nS\t4\tGGCATTAG\nS\t5\tAAC\nS\t6\tTTGACCA\nS\t7\tG\nS\t8\tCATCAT\nS\t9\tACGTACGTAC\nL\t1\t+\t2\t+\t0M\nL\t1\t+\t3\t+\t0M\nL\t2\t+\t4\t+\t0M\nL\t3\t+\t4\t+\t0M\nL\t4\t+\t5\t+\t0M\nL\t4\t+\t6\t+\t0M\nL\t5\t+\t6\t+\t0M\nL\t6\t+\t7\t+\t0M\nL\t6\t+\t8\t+\t0M\nL\t7\t+\t8\t+\t0M\nL\t8\t+\t9\t+\t0M\nP\tsampleA#1#chr1\t1+,2+,4+,5+,6+,8+\t*\nP\tsampleA#2#chr1\t1+,3+,4+,6+,7+,8+\t*\nP\tsampleB#1#chr1\t1+,2+,4+,6+,8+\t*\nW\tsampleB\t2\tchr1\t0\t33\t>1>3>4>5>6>7>8\nW\tsampleC\t1\tchr1\t0\t39\t>1>2>4>6>8>9\n" }
+]);
+
+// Graph and path statistics
+const info = await CLI.exec("panacus info graph.gfa");
+document.getElementById("info").textContent = info.stdout;
+
+// Coverage histogram in bp, and growth curves: pangenome, shared by >= 2 haplotypes, and core (in all haplotypes)
+const growth = await CLI.exec("panacus histgrowth --count bp --coverage 1,2,1 --quorum 0,0,1 --hist graph.gfa");
+document.getElementById("growth").textContent = growth.stdout;
+</script>
+
+<h4>Output of <code>panacus info graph.gfa</code>:</h4>
+<pre id="info">Loading...</pre>
+
+<h4>Output of <code>panacus histgrowth --count bp --coverage 1,2,1 --quorum 0,0,1 --hist graph.gfa</code>:</h4>
+<pre id="growth">Loading...</pre>

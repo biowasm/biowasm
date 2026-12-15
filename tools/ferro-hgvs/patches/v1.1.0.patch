@@ -1,0 +1,161 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index c021983c..d539a4b5 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -92,7 +92,7 @@ log = "0.4"
+ # Core dependencies for prepare/check/commands (now part of main binary)
+ indicatif = "0.17"
+ chrono = { version = "0.4", features = ["serde"] }
+-reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "stream", "gzip", "deflate", "http2", "rustls-tls", "macos-system-configuration"] }
++reqwest = { version = "0.12", optional = true, default-features = false, features = ["blocking", "json", "stream", "gzip", "deflate", "http2", "rustls-tls", "macos-system-configuration"] }
+ url = "2.4"
+ regex = { version = "1.10", optional = true }
+ once_cell = "1.20"
+diff --git a/src/bin/ferro.rs b/src/bin/ferro.rs
+index 19d8e927..be6ae2b5 100644
+--- a/src/bin/ferro.rs
++++ b/src/bin/ferro.rs
+@@ -1222,7 +1222,7 @@ fn run_annotate_vcf(
+         // write the results in input order — output is byte-identical to the
+         // serial path. The first per-record annotation error is propagated
+         // (matching the serial `?`).
+-        if workers > 1 {
++        if false {
+             let pool = rayon::ThreadPoolBuilder::new()
+                 .num_threads(workers)
+                 .build()?;
+@@ -1784,7 +1784,7 @@ where
+     I: Iterator<Item = io::Result<String>>,
+     F: Fn(usize, &str) -> LineResult + Sync,
+ {
+-    let pool = if workers > 1 {
++    let pool = if false {
+         Some(
+             rayon::ThreadPoolBuilder::new()
+                 .num_threads(workers)
+@@ -3815,7 +3815,7 @@ fn run_explain(
+     format: &str,
+ ) -> Result<(), Box<dyn std::error::Error>> {
+     // Determine if terminal supports color
+-    let use_color = io::stdout().is_terminal();
++    let use_color = false;
+ 
+     if list {
+         // List codes
+diff --git a/src/data/cdot.rs b/src/data/cdot.rs
+index efc67bc7..b9829f7d 100644
+--- a/src/data/cdot.rs
++++ b/src/data/cdot.rs
+@@ -287,7 +287,7 @@ mod rkyv_cache {
+     pub(super) struct CdotArchive {
+         /// Backing mapping. The archived root borrows from this, so the two are
+         /// never stored together — see [`Self::root`].
+-        mmap: memmap2::Mmap,
++        mmap: rkyv::util::AlignedVec,
+         /// Transcripts materialized so far, keyed by accession. Append-only:
+         /// entries are boxed (stable address) and never removed or mutated, so
+         /// handing out `&CdotTranscript` that outlives the internal lock is
+@@ -327,11 +327,10 @@ mod rkyv_cache {
+             // SAFETY: concurrent writers use `rename` (new inode) so an active
+             // mapping is never invalidated by a parallel cache refresh; external
+             // truncation of the file is not guarded against.
+-            let mmap = unsafe {
+-                memmap2::Mmap::map(&file).map_err(|e| FerroError::Io {
++            let mut mmap = rkyv::util::AlignedVec::new();
++            mmap.extend_from_reader(&mut &file).map_err(|e| FerroError::Io {
+                     msg: format!("Failed to mmap cdot rkyv file: {}", e),
+-                })?
+-            };
++                })?;
+             let archive = Self {
+                 mmap,
+                 cache: elsa::sync::FrozenMap::new(),
+@@ -2690,7 +2689,7 @@ impl CdotMapper {
+             path.file_name()
+                 .map(|n| n.to_string_lossy().into_owned())
+                 .unwrap_or_else(|| "cdot.rkyv".to_string()),
+-            std::process::id(),
++            0,
+             TMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+         );
+         tmp.set_file_name(tmp_name);
+diff --git a/src/prepare/mod.rs b/src/prepare/mod.rs
+index 88e9a37c..2907e8fb 100644
+--- a/src/prepare/mod.rs
++++ b/src/prepare/mod.rs
+@@ -1781,7 +1781,7 @@ fn fetch_to_path(url: &str, output: &Path) -> Result<(), FerroError> {
+                 Ok(output_result) if output_result.status.success() => Ok(()),
+                 _ => {
+                     // Fall back to reqwest
+-                    download_with_reqwest(url, output)
++                    Err(FerroError::Io { msg: format!("Failed to download {url}: this build has no network access") })
+                 }
+             }
+         }
+@@ -1789,6 +1789,7 @@ fn fetch_to_path(url: &str, output: &Path) -> Result<(), FerroError> {
+ }
+ 
+ /// Download using reqwest (for when curl/wget aren't available).
++#[cfg(feature = "reqwest")]
+ fn download_with_reqwest(url: &str, output: &Path) -> Result<(), FerroError> {
+     let client = reqwest::blocking::Client::builder()
+         .timeout(std::time::Duration::from_secs(3600))
+diff --git a/src/reference/loader.rs b/src/reference/loader.rs
+index d646ac64..928b54d8 100644
+--- a/src/reference/loader.rs
++++ b/src/reference/loader.rs
+@@ -355,7 +355,7 @@ impl TranscriptDb {
+             path.file_name()
+                 .map(|n| n.to_string_lossy().into_owned())
+                 .unwrap_or_else(|| "transcriptdb.tdb".to_string()),
+-            std::process::id(),
++            0,
+             TMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+         );
+         tmp.set_file_name(tmp_name);
+diff --git a/src/reference/multi_fasta.rs b/src/reference/multi_fasta.rs
+index e7ddd7a5..6a0f95aa 100644
+--- a/src/reference/multi_fasta.rs
++++ b/src/reference/multi_fasta.rs
+@@ -73,7 +73,7 @@ fn read_exact_at(file: &File, buf: &mut [u8], offset: u64) -> std::io::Result<()
+ #[cfg(not(any(unix, windows)))]
+ fn read_exact_at(file: &File, buf: &mut [u8], offset: u64) -> std::io::Result<()> {
+     use std::io::{Read, Seek, SeekFrom};
+-    let mut cloned = file.try_clone()?;
++    let mut cloned = file;
+     cloned.seek(SeekFrom::Start(offset))?;
+     cloned.read_exact(buf)
+ }
+diff --git a/src/reference/ng_placement_builder.rs b/src/reference/ng_placement_builder.rs
+index 923c66cc..95178d67 100644
+--- a/src/reference/ng_placement_builder.rs
++++ b/src/reference/ng_placement_builder.rs
+@@ -131,6 +131,7 @@ pub fn efetch_text(accession: &str, rettype: &str) -> Result<String, FerroError>
+         }
+     }
+     // reqwest fallback
++    #[cfg(feature = "reqwest")]
+     let body = reqwest::blocking::Client::builder()
+         .build()
+         .and_then(|c| c.get(&url).send())
+@@ -139,6 +140,7 @@ pub fn efetch_text(accession: &str, rettype: &str) -> Result<String, FerroError>
+         .map_err(|e| FerroError::Io {
+             msg: format!("efetch {accession} ({rettype}): {e}"),
+         })?;
++    let body: String = Err(FerroError::Io { msg: format!("efetch {accession} ({rettype}): this build has no network access") })?;
+     if body.trim().is_empty() {
+         return Err(FerroError::Io {
+             msg: format!("efetch {accession} ({rettype}): empty response"),
+diff --git a/src/reference/sequence_store.rs b/src/reference/sequence_store.rs
+index 4692710a..213beb63 100644
+--- a/src/reference/sequence_store.rs
++++ b/src/reference/sequence_store.rs
+@@ -334,7 +334,7 @@ impl PackedSequence {
+             let mut s = path.as_os_str().to_owned();
+             s.push(format!(
+                 ".tmp.{}.{}",
+-                std::process::id(),
++                0,
+                 TMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+             ));
+             PathBuf::from(s)
