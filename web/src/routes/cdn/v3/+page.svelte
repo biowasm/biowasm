@@ -7,6 +7,9 @@ import Sparkline from "$components/Sparkline.svelte";
 
 // Labels for the "language" field in biowasm.json
 const LANGUAGES = { c: "C/C++", rust: "Rust", go: "Go", nim: "Nim" };
+
+// 2160170 -> "2.2M", 101011 -> "101K"
+const COMPACT = new Intl.NumberFormat("en", { notation: "compact" });
 </script>
 
 <script>
@@ -141,7 +144,7 @@ function sortBy(col) {
 }
 </script>
 
-<div class="layout">
+<div class="layout packages">
 	<div class="search d-flex gap-2 mb-3">
 		<Input
 			type="search"
@@ -190,7 +193,7 @@ function sortBy(col) {
 					<th width="10%" class="d-none d-md-table-cell" on:click={() => sortBy("language")}>Language</th>
 					<th width="10%" class="d-none d-md-table-cell">Latest</th>
 					<th width="10%" class="d-none d-md-table-cell" on:click={() => sortBy("size")}>Size</th>
-					<th width="18%" on:click={() => sortBy("downloads")}>Downloads</th>
+					<th width="14%" on:click={() => sortBy("downloads")}>Downloads</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -221,7 +224,7 @@ function sortBy(col) {
 						<td class="text-muted text-nowrap d-none d-md-table-cell" title={programs.length > 1 ? "Download size of one program" : ""}>{formatSize(getSize(t))}</td>
 						<td>
 							<div class="d-flex align-items-center justify-content-between gap-2">
-								{getNbDownloads(t).toLocaleString()}
+								<span title={getNbDownloads(t).toLocaleString()}>{COMPACT.format(getNbDownloads(t))}</span>
 								{#if data.weekly?.[t.name]}
 									<span class="d-none d-md-block" title={data.weekly[t.name].length > 1 ? `Weekly downloads over the last ${data.weekly[t.name].length} weeks` : "Downloads last week"}>
 										<Sparkline values={data.weekly[t.name]} width={80} />
@@ -242,6 +245,9 @@ function sortBy(col) {
 
 <style>
 	td { cursor: pointer; }
+
+	.results { font-size: 0.9375rem; }
+	.results th, .results td { padding: 0.4375rem 0.5rem; }
 
 	/* Not on phones, where the name column also holds the description and takes what's left */
 	@media (min-width: 576px) {
@@ -273,5 +279,30 @@ function sortBy(col) {
 		.count { align-self: center; }
 		/* Hidden but still takes up its space, so the search box keeps its width when a filter is picked */
 		.count.inactive { display: inline; visibility: hidden; }
+	}
+
+	/* Only the rows scroll: everything above them is pinned where it already sits.
+	   66px = navbar, 1.5rem = gap under it, 3.3rem = title, 38px + 1rem = search box and the gap under it */
+	@media (min-width: 992px) {
+		:global(body:has(.packages)) {
+			--title-top: calc(66px + 1.5rem);
+			--search-top: calc(var(--title-top) + 3.3rem);
+			--head-top: calc(var(--search-top) + 38px + 1rem);
+		}
+		/* No bounce past the first and last row */
+		:global(html:has(.packages)) { overscroll-behavior: none; }
+		:global(body:has(.packages) .navbar) { position: sticky; top: 0; z-index: 2; }
+		:global(.container:has(> .packages) > :first-child) { position: sticky; top: var(--title-top); height: 3.3rem; z-index: 2; }
+		.search, .count, .filters { position: sticky; top: var(--search-top); z-index: 2; }
+		.count { align-self: start; line-height: 38px; }
+		/* The filters scroll on their own in a window too short for them */
+		.filters { align-self: start; max-height: calc(100vh - var(--search-top) - 1rem); overflow-y: auto; }
+		th { position: sticky; top: var(--head-top); z-index: 2; }
+		/* Bootstrap's wrapper scrolls sideways, which would stop the column names from sticking to the window */
+		.results :global(.table-responsive) { overflow: visible; }
+		/* Collapsed borders stay behind when a cell sticks, so the line under the column names would scroll away */
+		.results :global(table) { border-collapse: separate; border-spacing: 0; }
+		/* White sheet behind the pinned parts, so rows don't show through the gaps between them */
+		.packages::before { content: ""; position: fixed; inset: 0 0 auto; height: var(--head-top); background: var(--bs-body-bg); z-index: 1; }
 	}
 </style>
