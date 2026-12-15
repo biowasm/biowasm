@@ -24,7 +24,7 @@ on:
       wasi:
         description: "Build WASI binaries"
         type: boolean
-        default: false
+        default: true
 
 # Two jobs, so that builds run at the same time: "build" compiles and hands build/ over, and
 # "publish" takes it live, one run at a time
