@@ -1,0 +1,42 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["salmon/2.13.0"], {
+	printInterleaved: false
+});
+
+// Simulate a tiny RNA-seq experiment: three 1kb transcripts, and 2x50bp read pairs
+// drawn from them in a known 600:300:100 ratio (a seeded RNG keeps it reproducible)
+let seed = 2024;
+const random = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
+const randomDNA = n => Array.from({ length: n }, () => "ACGT"[Math.floor(random() * 4)]).join("");
+const revcomp = s => s.split("").reverse().map(c => ({ A: "T", C: "G", G: "C", T: "A" })[c]).join("");
+
+const transcripts = { txA: randomDNA(1000), txB: randomDNA(1000), txC: randomDNA(1000) };
+const counts = { txA: 600, txB: 300, txC: 100 };
+let fasta = "", reads1 = "", reads2 = "";
+for (const [name, seq] of Object.entries(transcripts)) {
+	fasta += `>${name}\n${seq}\n`;
+	for (let i = 0; i < counts[name]; i++) {
+		const fragLen = 200 + Math.floor(random() * 100);
+		const start = Math.floor(random() * (seq.length - fragLen));
+		const frag = seq.slice(start, start + fragLen);
+		reads1 += `@${name}_${i}/1\n${frag.slice(0, 50)}\n+\n${"I".repeat(50)}\n`;
+		reads2 += `@${name}_${i}/2\n${revcomp(frag).slice(0, 50)}\n+\n${"I".repeat(50)}\n`;
+	}
+}
+await CLI.mount([
+	{ name: "transcripts.fa", data: fasta },
+	{ name: "reads_1.fq", data: reads1 },
+	{ name: "reads_2.fq", data: reads2 }
+]);
+
+// Build the index, then quantify the paired-end reads (-l A auto-detects the library type)
+const index = await CLI.exec("salmon index -t transcripts.fa -i salmon_index");
+await CLI.exec("salmon quant -i salmon_index -l A -1 reads_1.fq -2 reads_2.fq -o quant");
+const quant = await CLI.cat("quant/quant.sf");
+
+document.getElementById("output").innerHTML = `${index.stdout}\n${quant}`;
+</script>
+
+<h4>Output of <code>salmon index</code> and <code>salmon quant</code> on simulated reads (expected NumReads: 600, 300, 100):</h4>
+<pre id="output">Loading...</pre>

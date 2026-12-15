@@ -1,0 +1,278 @@
+diff --git a/crates/salmon-align/src/bam_rad.rs b/crates/salmon-align/src/bam_rad.rs
+index 9c17cc9b..e9069ff8 100644
+--- a/crates/salmon-align/src/bam_rad.rs
++++ b/crates/salmon-align/src/bam_rad.rs
+@@ -865,9 +865,9 @@ where
+     MK: Fn() -> W + Sync,
+     W: GroupWorker,
+ {
+-    let (tx, rx) = bounded::<Vec<Vec<R>>>(2 * nthreads + 1);
++    let (tx, rx) = crossbeam_channel::unbounded::<Vec<Vec<R>>>();
+ 
+-    std::thread::scope(|scope| -> Result<(Vec<W::Output>, u64)> {
++    nothread::scope(|scope| -> Result<(Vec<W::Output>, u64)> {
+         // Reader/parser thread: group consecutive same-canonical-name records.
+         let reader = scope.spawn(move || -> Result<u64> {
+             let mut reads = crate::ReadGrouper::new();
+diff --git a/crates/salmon-align/src/lib.rs b/crates/salmon-align/src/lib.rs
+index ed21a32d..d9b118c2 100644
+--- a/crates/salmon-align/src/lib.rs
++++ b/crates/salmon-align/src/lib.rs
+@@ -963,7 +963,7 @@ fn kind_to_op(k: Kind) -> AlnOp {
+ const SNIFF_BYTES: u64 = 1 << 16;
+ 
+ type SamReader = sam::io::Reader<Box<dyn BufRead + Send>>;
+-type BamReader = bam::io::Reader<noodles_bgzf::io::MultithreadedReader<Box<dyn Read + Send>>>;
++type BamReader = bam::io::Reader<noodles_bgzf::io::Reader<Box<dyn Read + Send>>>;
+ 
+ /// The records of an alignment input whose header has been read, plus any
+ /// records [`AlignmentRecords::peek_is_paired`] read ahead (replayed first).
+@@ -1028,7 +1028,7 @@ fn open_alignment_input(path: &Path) -> Result<(Header, AlignmentRecords)> {
+             .unwrap_or(4)
+             .clamp(1, 4);
+         let workers = std::num::NonZeroUsize::new(workers).unwrap();
+-        let decoder = noodles_bgzf::io::MultithreadedReader::with_worker_count(workers, stream);
++        let decoder = noodles_bgzf::io::Reader::new(stream);
+         let mut reader = bam::io::Reader::from(decoder);
+         let header = reader.read_header().context("reading BAM header")?;
+         Ok((header, AlignmentRecords::Bam(reader, Vec::new())))
+diff --git a/crates/salmon-align/src/rad.rs b/crates/salmon-align/src/rad.rs
+index a4d5124c..ff2b5dc2 100644
+--- a/crates/salmon-align/src/rad.rs
++++ b/crates/salmon-align/src/rad.rs
+@@ -885,7 +885,7 @@ where
+         ParallelRadReader::<R, _>::from_prelude_and_file_tag_map(reader, prelude, file_tag_map, nz);
+     let gate = QueueGate::default();
+     let queue = prr.get_queue();
+-    std::thread::scope(|s| -> Result<()> {
++    nothread::scope(|s| -> Result<()> {
+         for _ in 0..nz.get() {
+             let chunks = GatedChunks {
+                 chunks: prr.chunk_iter(),
+@@ -895,7 +895,7 @@ where
+             s.spawn(move || worker(chunks));
+         }
+         // Producer: fill the queue until the file is exhausted.
+-        prr.start_chunk_parsing(Some(|_, _| gate.wait_for_room(&queue)))
++        prr.start_chunk_parsing(Some(|_, _| worker(GatedChunks { chunks: MetaChunkStream::new(queue.clone(), std::sync::Arc::new(true.into())), gate: &gate })))
+             .with_context(|| format!("parsing RAD chunks ({what})"))
+     })
+ }
+diff --git a/crates/salmon-cli/src/main.rs b/crates/salmon-cli/src/main.rs
+index 75d9966b..42fb83df 100644
+--- a/crates/salmon-cli/src/main.rs
++++ b/crates/salmon-cli/src/main.rs
+@@ -1471,7 +1471,7 @@ fn intermediate_rad_path(
+             let nanos = std::time::SystemTime::now()
+                 .duration_since(std::time::UNIX_EPOCH)
+                 .map_or(0, |t| t.as_nanos());
+-            Ok(d.join(format!("{stem}-{}-{nanos:x}.rad", std::process::id())))
++            Ok(d.join(format!("{stem}-{}-{nanos:x}.rad", 0)))
+         }
+         None => Ok(out_dir.join(format!("{stem}.rad"))),
+     }
+@@ -3038,7 +3038,7 @@ fn run_quant(args: QuantArgs, quiet: bool) -> Result<()> {
+                                          // The phase-1 mapping spinner: handed into the driver so it stops when
+                                          // phase 1 does, rather than spinning frozen through phase 2.
+     let progress = Arc::new(ProgressCounters::default());
+-    let spinner = if !quiet && !args.no_progress && std::io::stderr().is_terminal() {
++    let spinner = if false {
+         opts.progress = Some(progress.clone());
+         Some(ProgressGuard::start(progress))
+     } else {
+@@ -3101,7 +3101,7 @@ fn main() -> Result<()> {
+                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(default_level)),
+         )
+         .with_writer(ProgressAwareWriter)
+-        .init();
++        .try_init().ok();
+ 
+     // Which allocator this build selected. Only interesting when comparing
+     // builds, so it sits at debug rather than in the normal run banner.
+diff --git a/crates/salmon-index/src/lib.rs b/crates/salmon-index/src/lib.rs
+index 03957699..72e675be 100644
+--- a/crates/salmon-index/src/lib.rs
++++ b/crates/salmon-index/src/lib.rs
+@@ -441,7 +441,7 @@ fn compute_ref_hashes(
+ /// decoded serially, which is slower than hashing, so the thread keeps up; the
+ /// queue lets it fall behind by about 1 GiB at most.
+ struct HashFeed {
+-    tx: std::sync::mpsc::SyncSender<(Batch, Vec<HashItem>)>,
++    tx: nothread::SyncSender<(Batch, Vec<HashItem>)>,
+ }
+ 
+ /// A batch of processed `(name, sequence)` records, shared by the writers.
+@@ -451,13 +451,13 @@ impl HashFeed {
+     /// Start the hashing thread in `scope`; it ends, with the digests, once the
+     /// `HashFeed` is dropped.
+     fn spawn<'scope>(
+-        scope: &'scope std::thread::Scope<'scope, '_>,
++        scope: &'scope nothread::Scope<'scope, '_>,
+     ) -> (
+         Self,
+-        std::thread::ScopedJoinHandle<'scope, Result<RefHashes>>,
++        nothread::ScopedJoinHandle<'scope, Result<RefHashes>>,
+     ) {
+         // Batches hold about 4 Mbases each.
+-        let (tx, rx) = std::sync::mpsc::sync_channel::<(Batch, Vec<HashItem>)>(256);
++        let (tx, rx) = nothread::sync_channel::<(Batch, Vec<HashItem>)>(256);
+         let handle = scope.spawn(move || {
+             let mut digests = RefDigests::default();
+             for (batch, items) in rx {
+@@ -594,9 +594,9 @@ fn preprocess_fasta(
+     // own, fed batches of processed records, so this thread only parses and
+     // cleans: the two writes cost as much as everything else here combined.
+     const BATCH_BASES: usize = 1 << 22;
+-    std::thread::scope(|scope| {
+-        let (fasta_tx, fasta_rx) = std::sync::mpsc::sync_channel::<Batch>(4);
+-        let (refseq_tx, refseq_rx) = std::sync::mpsc::sync_channel::<Batch>(4);
++    nothread::scope(|scope| {
++        let (fasta_tx, fasta_rx) = nothread::sync_channel::<Batch>(4);
++        let (refseq_tx, refseq_rx) = nothread::sync_channel::<Batch>(4);
+         let fasta_writer = scope.spawn(move || -> Result<()> {
+             let mut out = std::io::BufWriter::with_capacity(1 << 20, out_file);
+             for batch in fasta_rx {
+@@ -928,7 +928,7 @@ fn open_fasta(path: &Path, threads: usize) -> Result<Box<dyn needletail::FastxRe
+         .and_then(|mut f| f.read_exact(&mut magic))
+         .is_ok()
+         && magic == [0x1f, 0x8b];
+-    let reader = if gzipped {
++    let reader = if false {
+         let decoder = rapidgzip_core::Decoder::builder()
+             .decoder_threads(threads.clamp(1, MAX_DECODE_THREADS))
+             .build()
+@@ -1187,7 +1187,7 @@ pub fn build(opts: &IndexBuildOptions) -> Result<IndexInfo> {
+         .transcripts
+         .iter()
+         .any(|p| !p.metadata().is_ok_and(|m| m.is_file()));
+-    std::thread::scope(|scope| {
++    nothread::scope(|scope| {
+         let (hash_feed, ref_hashes) = if streamed {
+             let (feed, handle) = HashFeed::spawn(scope);
+             (Some(feed), handle)
+@@ -1656,7 +1656,7 @@ impl PackedRefseq {
+         let mut bits = vec![0u8; len.div_ceil(4)];
+         let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
+         let per_thread = (bits.len().div_ceil(threads)).max(1);
+-        let parts: Vec<Vec<salmon_core::OtherRun>> = std::thread::scope(|scope| {
++        let parts: Vec<Vec<salmon_core::OtherRun>> = nothread::scope(|scope| {
+             let workers: Vec<_> = bits
+                 .chunks_mut(per_thread)
+                 .enumerate()
+diff --git a/crates/salmon-model/src/gcbias.rs b/crates/salmon-model/src/gcbias.rs
+index 19ca9fd2..f502902d 100644
+--- a/crates/salmon-model/src/gcbias.rs
++++ b/crates/salmon-model/src/gcbias.rs
+@@ -316,7 +316,7 @@ pub fn gc_frac(prefix: &[u32], s: i32, e: i32) -> i32 {
+ /// exactly a prefix sum, at roughly 1/25th of the memory: on a human
+ /// transcriptome plus genome decoy, ~300 MB becomes ~12 MB.
+ pub struct GcRank {
+-    rank: sux::rank_sel::Rank9,
++    rank: sux::rank_sel::Rank9<sux::bits::BitVec<Vec<u64>>>,
+ }
+ 
+ impl GcRank {
+@@ -324,7 +324,7 @@ impl GcRank {
+     /// (`seq[i]` is G/C ⇒ bit `i` set).
+     pub fn new(concat: &[u8]) -> GcRank {
+         use sux::traits::bit_vec_ops::BitVecOpsMut;
+-        let mut bv = sux::bits::BitVec::new(concat.len());
++        let mut bv = sux::bits::BitVec::<Vec<u64>>::new(concat.len());
+         for (i, &b) in concat.iter().enumerate() {
+             if matches!(b, b'G' | b'g' | b'C' | b'c') {
+                 bv.set(i, true);
+@@ -360,7 +360,7 @@ impl GcRank {
+ pub enum GcView<'a> {
+     Dense(&'a [u32]),
+     Rank {
+-        rank: &'a sux::rank_sel::Rank9,
++        rank: &'a sux::rank_sel::Rank9<sux::bits::BitVec<Vec<u64>>>,
+         off: usize,
+         /// `rank(off)` — precomputed so `cum` is a single rank query.
+         base: usize,
+diff --git a/crates/salmon-rad/src/writer.rs b/crates/salmon-rad/src/writer.rs
+index 2e21eb1d..fb794f70 100644
+--- a/crates/salmon-rad/src/writer.rs
++++ b/crates/salmon-rad/src/writer.rs
+@@ -97,7 +97,7 @@ const LOW_SPACE_BYTES: u64 = 512 * 1024 * 1024;
+ /// colliding.
+ fn partial_path_for(path: &Path) -> PathBuf {
+     let mut name = path.file_name().unwrap_or_default().to_os_string();
+-    name.push(format!(".partial-{}", std::process::id()));
++    name.push(format!(".partial-{}", 0));
+     path.with_file_name(name)
+ }
+ 
+diff --git a/nothread.rs b/nothread.rs
+new file mode 100644
+index 00000000..7306dc55
+--- /dev/null
++++ b/nothread.rs
+@@ -0,0 +1,67 @@
++//! Stand-in for `std::thread::scope`, since the browser build cannot spawn threads: a
++//! spawned closure runs on the calling thread, when it is joined or when the scope ends.
++use std::cell::RefCell;
++use std::marker::PhantomData;
++use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
++use std::rc::Rc;
++
++pub use std::thread::*;
++
++pub struct Scope<'scope, 'env: 'scope> {
++    tasks: RefCell<Vec<Rc<dyn Fn()>>>,
++    scope: PhantomData<&'scope mut &'scope ()>,
++    env: PhantomData<&'env mut &'env ()>,
++}
++
++pub struct ScopedJoinHandle<'scope, T> {
++    run: Rc<dyn Fn()>,
++    result: Rc<RefCell<Option<Result<T>>>>,
++    scope: PhantomData<&'scope ()>,
++}
++
++pub fn scope<'env, F, T>(f: F) -> T
++where
++    F: for<'scope> FnOnce(&'scope Scope<'scope, 'env>) -> T,
++{
++    let scope = Scope { tasks: RefCell::new(Vec::new()), scope: PhantomData, env: PhantomData };
++    let result = catch_unwind(AssertUnwindSafe(|| f(&scope)));
++    let mut next = 0;
++    while let Some(task) = { let task = scope.tasks.borrow().get(next).cloned(); task } {
++        task();
++        next += 1;
++    }
++    result.unwrap_or_else(|panic| resume_unwind(panic))
++}
++
++impl<'scope> Scope<'scope, '_> {
++    pub fn spawn<F, T>(&'scope self, f: F) -> ScopedJoinHandle<'scope, T>
++    where
++        F: FnOnce() -> T + Send + 'scope,
++        T: Send + 'scope,
++    {
++        let result = Rc::new(RefCell::new(None));
++        let (f, slot) = (RefCell::new(Some(f)), result.clone());
++        let run: Box<dyn Fn() + 'scope> = Box::new(move || {
++            if let Some(f) = f.borrow_mut().take() {
++                *slot.borrow_mut() = Some(catch_unwind(AssertUnwindSafe(f)));
++            }
++        });
++        // Erasing the lifetime is sound because `scope` runs every task before it returns
++        let run: Rc<dyn Fn()> = Rc::from(unsafe { std::mem::transmute::<Box<dyn Fn() + 'scope>, Box<dyn Fn()>>(run) });
++        self.tasks.borrow_mut().push(run.clone());
++        ScopedJoinHandle { run, result, scope: PhantomData }
++    }
++}
++
++impl<T> ScopedJoinHandle<'_, T> {
++    pub fn join(self) -> Result<T> {
++        (self.run)();
++        self.result.borrow_mut().take().unwrap()
++    }
++}
++
++/// Nothing drains a channel while its sender is running, so a bounded one would fill up and block.
++pub type SyncSender<T> = std::sync::mpsc::Sender<T>;
++pub fn sync_channel<T>(_bound: usize) -> (SyncSender<T>, std::sync::mpsc::Receiver<T>) {
++    std::sync::mpsc::channel()
++}

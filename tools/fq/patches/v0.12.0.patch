@@ -1,0 +1,39 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 9b8804f..66736d7 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -389,8 +389,6 @@ checksum = "dc33ff2d4973d518d823d61aa239014831e521c75da58e3df4840d3f47749d09"
+ [[package]]
+ name = "rand"
+ version = "0.8.5"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "34af8d1a0e25924bc5b7c43c079c942339d8f0a8b57c39049bef581b46327404"
+ dependencies = [
+  "libc",
+  "rand_chacha",
+diff --git a/src/commands/subsample.rs b/src/commands/subsample.rs
+index 49dfe42..d0cb7ba 100644
+--- a/src/commands/subsample.rs
++++ b/src/commands/subsample.rs
+@@ -261,7 +261,7 @@ where
+             break;
+         }
+ 
+-        n += bytecount::count(buf, LINE_FEED);
++        n += bytecount::naive_count(buf, LINE_FEED);
+ 
+         let len = buf.len();
+         reader.consume(len);
+diff --git a/src/main.rs b/src/main.rs
+index 8e7c9dd..26d6755 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -8,7 +8,7 @@ use fq::{
+ use tracing::warn;
+ 
+ fn main() -> anyhow::Result<()> {
+-    tracing_subscriber::fmt::init();
++    tracing_subscriber::fmt::try_init().ok();
+ 
+     let cli = Cli::parse();
+ 

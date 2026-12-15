@@ -100,6 +100,20 @@
 			]
 		},
 		{
+			"name": "bedder",
+			"url": "https://github.com/quinlan-lab/bedder-rs",
+			"programs": ["bedder"],
+			"description": "Intersect and annotate genomic intervals in BED and VCF/BCF files; successor to bedtools",
+			"language": "rust",
+			"categories": ["formats", "utilities"],
+			"versions": [
+				{
+					"version": "0.2.1",
+					"branch": "v0.2.1"
+				}
+			]
+		},
+		{
 			"name": "bedtools",
 			"url": "https://github.com/arq5x/bedtools2.git",
 			"programs": ["bedtools"],
@@ -204,6 +218,20 @@
 			]
 		},
 		{
+			"name": "coverm",
+			"url": "https://github.com/wwood/CoverM",
+			"programs": ["coverm"],
+			"description": "Read coverage and relative abundance calculator for metagenomic contigs, genomes and MAGs",
+			"language": "rust",
+			"categories": ["metagenomics"],
+			"versions": [
+				{
+					"version": "0.8.0",
+					"branch": "v0.8.0"
+				}
+			]
+		},
+		{
 			"name": "csvtk",
 			"url": "https://github.com/shenwei356/csvtk.git",
 			"programs": ["csvtk"],
@@ -266,6 +294,20 @@
 			]
 		},
 		{
+			"name": "finch",
+			"url": "https://github.com/onecodex/finch-rs",
+			"programs": ["finch"],
+			"description": "MinHash sketching of genomes and sequencing reads, with filtering of low-abundance k-mers",
+			"language": "rust",
+			"categories": ["metagenomics"],
+			"versions": [
+				{
+					"version": "0.6.3",
+					"branch": "v0.6.3"
+				}
+			]
+		},
+		{
 			"name": "findutils",
 			"url": "git://git.savannah.gnu.org/findutils.git",
 			"programs": ["find"],
@@ -275,6 +317,20 @@
 				{
 					"version": "4.9.0",
 					"branch": "v4.9.0"
+				}
+			]
+		},
+		{
+			"name": "fq",
+			"url": "https://github.com/stjude-rust-labs/fq",
+			"programs": ["fq"],
+			"description": "Validate, filter, subsample and generate FASTQ files",
+			"language": "rust",
+			"categories": ["quality-control", "formats"],
+			"versions": [
+				{
+					"version": "0.12.0",
+					"branch": "v0.12.0"
 				}
 			]
 		},
@@ -632,6 +688,20 @@
 			]
 		},
 		{
+			"name": "modkit",
+			"url": "https://github.com/nanoporetech/modkit",
+			"programs": ["modkit"],
+			"description": "Oxford Nanopore toolkit for analyzing base modifications (e.g. 5mC) in modBAM files",
+			"language": "rust",
+			"categories": ["epigenomics"],
+			"versions": [
+				{
+					"version": "0.6.4",
+					"branch": "v0.6.4"
+				}
+			]
+		},
+		{
 			"name": "mosdepth",
 			"url": "https://github.com/brentp/mosdepth.git",
 			"sources": [{ "path": "hts-nim", "url": "https://github.com/brentp/hts-nim.git", "branch": "v0.3.32" }],
@@ -679,6 +749,20 @@
 			]
 		},
 		{
+			"name": "nextclade",
+			"url": "https://github.com/nextstrain/nextclade",
+			"programs": ["nextclade"],
+			"description": "Viral genome alignment, mutation calling, clade assignment, phylogenetic placement and QC",
+			"language": "rust",
+			"categories": ["alignment", "phylogenetics"],
+			"versions": [
+				{
+					"version": "3.30.0",
+					"branch": "3.30.0"
+				}
+			]
+		},
+		{
 			"name": "perbase",
 			"url": "https://github.com/sstadick/perbase",
 			"programs": ["perbase"],
@@ -703,6 +787,20 @@
 				{
 					"version": "1.2.0",
 					"branch": "v1.2.0"
+				}
+			]
+		},
+		{
+			"name": "salmon",
+			"url": "https://github.com/COMBINE-lab/salmon.git",
+			"programs": ["salmon"],
+			"description": "Fast transcript quantification from RNA-seq reads using selective alignment or quasi-mapping",
+			"language": "rust",
+			"categories": ["expression", "alignment"],
+			"versions": [
+				{
+					"version": "2.13.0",
+					"branch": "v2.13.0"
 				}
 			]
 		},
@@ -812,6 +910,20 @@
 			]
 		},
 		{
+			"name": "skani",
+			"url": "https://github.com/bluenote-1577/skani",
+			"programs": ["skani"],
+			"description": "Fast average nucleotide identity (ANI) calculation and database search for genomes and MAGs",
+			"language": "rust",
+			"categories": ["metagenomics"],
+			"versions": [
+				{
+					"version": "0.4.0",
+					"branch": "v0.4.0"
+				}
+			]
+		},
+		{
 			"name": "slivar",
 			"url": "https://github.com/brentp/slivar.git",
 			"sources": [{ "path": "hts-nim", "url": "https://github.com/brentp/hts-nim.git", "branch": "v0.3.32" }],
@@ -906,6 +1018,20 @@
 				{
 					"version": "2.0.4",
 					"branch": "2.0.4"
+				}
+			]
+		},
+		{
+			"name": "trim-galore",
+			"url": "https://github.com/FelixKrueger/TrimGalore",
+			"programs": ["trim_galore"],
+			"description": "Adapter and quality trimming of sequencing reads (.fastq)",
+			"language": "rust",
+			"categories": ["quality-control"],
+			"versions": [
+				{
+					"version": "2.7.0",
+					"branch": "v2.7.0"
 				}
 			]
 		},

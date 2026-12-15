@@ -1,0 +1,123 @@
+diff --git a/src/chain.rs b/src/chain.rs
+index a16d2cb..1f5001f 100644
+--- a/src/chain.rs
++++ b/src/chain.rs
+@@ -73,7 +73,7 @@ fn bootstrap_interval(ani_ests: &Vec<(f64,usize)>) -> (f64,f64,f64){
+         let mut rand_vec = vec![];
+         rand_vec.reserve(num_samp);
+         for _ in 0..num_samp{
+-            rand_vec.push(fastrand::usize(..mult_ani_ests.len()));
++            rand_vec.push(fastrand::u64(..mult_ani_ests.len() as u64) as usize);
+         }
+         let sum = rand_vec.into_iter().map(|x| mult_ani_ests[x]).sum::<f64>();
+         res.push(sum/(num_samp as f64));
+diff --git a/src/parse.rs b/src/parse.rs
+index d25932c..468b104 100644
+--- a/src/parse.rs
++++ b/src/parse.rs
+@@ -511,9 +511,9 @@ pub fn parse_params_from_cli(cli: &Cli) -> (SketchParams, CommandParams) {
+ fn setup_logging_and_threads(threads: &str, debug: bool, trace: bool) {
+     let threads = threads.parse::<usize>().unwrap();
+     rayon::ThreadPoolBuilder::new()
+-        .num_threads(threads)
++        .num_threads(1).use_current_thread()
+         .build_global()
+-        .unwrap();
++        .ok();
+ 
+     simple_logging::log_to_stderr(LevelFilter::Info);
+     if debug {
+@@ -662,7 +662,7 @@ fn parse_dist_args(args: &DistArgs) -> (SketchParams, CommandParams) {
+ 
+     let max_results = args.n.as_ref()
+         .map(|s| s.parse::<usize>().unwrap())
+-        .unwrap_or(1000000000000);
++        .unwrap_or(1000000000000u64 as usize);
+ 
+     let def_k = if amino_acid { DEFAULT_K_AAI } else { DEFAULT_K };
+     let def_c = if amino_acid { DEFAULT_C_AAI } else { DEFAULT_C };
+diff --git a/src/sketch.rs b/src/sketch.rs
+index cd0052f..72356cc 100644
+--- a/src/sketch.rs
++++ b/src/sketch.rs
+@@ -253,13 +253,13 @@ fn sketch_separate_files(command_params: CommandParams, sketch_params: SketchPar
+ fn sketch_consolidated_db(command_params: CommandParams, sketch_params: SketchParams) {
+     const CHANNEL_BUFFER_SIZE: usize = 1000; // Bounded channel to prevent memory blowup
+     
+-    let (sender, receiver) = mpsc::sync_channel::<(Sketch, Sketch)>(CHANNEL_BUFFER_SIZE);
++    let (sender, receiver) = mpsc::channel::<(Sketch, Sketch)>();
+     let num_iters = command_params.ref_files.len();
+     
+     // Spawn consumer thread to handle sequential database writes
+     let output_dir = command_params.out_file_name.clone();
+     let sketch_params_consumer = sketch_params.clone();
+-    let consumer_handle = std::thread::spawn(move || {
++    let consumer = move || {
+         let mut db_writer = SketchDbWriter::new(&output_dir)
+             .unwrap_or_else(|e| {
+                 error!("Failed to create consolidated database writer: {}", e);
+@@ -303,7 +303,7 @@ fn sketch_consolidated_db(command_params: CommandParams, sketch_params: SketchPa
+         write_markers_tombstone(&output_dir);
+         
+         sketch_count
+-    });
++    };
+ 
+     // Multi-producer: parallel sketch generation
+     (0..num_iters).into_par_iter().for_each(|i| {
+@@ -339,7 +339,7 @@ fn sketch_consolidated_db(command_params: CommandParams, sketch_params: SketchPa
+     drop(sender);
+     
+     // Wait for consumer to finish
+-    match consumer_handle.join() {
++    match Ok::<_, ()>(consumer()) {
+         Ok(final_count) => {
+             info!("Successfully wrote {} sketches to consolidated database", final_count);
+             write_database_readme(&command_params, &sketch_params, false, final_count);
+diff --git a/src/sketch_db.rs b/src/sketch_db.rs
+index db396e5..5be3091 100644
+--- a/src/sketch_db.rs
++++ b/src/sketch_db.rs
+@@ -62,7 +62,7 @@ pub struct SketchDbWriter {
+ 
+ /// Reader for accessing consolidated sketch databases
+ pub struct SketchDbReader {
+-    mmap: memmap2::Mmap,
++    mmap: Vec<u8>,
+     index: Vec<(u64, u64)>, // Vector of (offset, length) pairs, indexed by sketch index
+ }
+ 
+@@ -148,8 +148,7 @@ impl SketchDbReader {
+ 
+         // Memory map the main database file
+         let concat_path = format!("{}/{}", database_dir, concat_name);
+-        let concat_file = File::open(concat_path)?;
+-        let mmap = unsafe { memmap2::Mmap::map(&concat_file)? };
++        let mmap = std::fs::read(concat_path)?;
+ 
+         info!("Loaded consolidated sketch database with {} sketches", index.len());
+         Ok(SketchDbReader { mmap, index })
+diff --git a/src/types.rs b/src/types.rs
+index 809feb0..224b066 100644
+--- a/src/types.rs
++++ b/src/types.rs
+@@ -110,8 +110,8 @@ pub fn mm_hash_bytes_32(bytes: &[u8]) -> usize {
+ }
+ 
+ #[inline]
+-pub fn mm_hash(bytes: &[u8]) -> usize {
+-    let mut key = usize::from_ne_bytes(bytes.try_into().unwrap());
++pub fn mm_hash(bytes: &[u8]) -> u64 {
++    let mut key = u64::from_ne_bytes(bytes.try_into().unwrap());
+     key = !key.wrapping_add(key << 21); // key = (key << 21) - key - 1;
+     key = key ^ key >> 24;
+     key = (key.wrapping_add(key << 3)).wrapping_add(key << 8); // key * 265
+@@ -902,7 +902,7 @@ impl Hasher for MMHasher32 {
+ 
+ #[derive(Default)]
+ pub struct MMHasher {
+-    hash: usize,
++    hash: u64,
+ }
+ 
+ impl Hasher for MMHasher {

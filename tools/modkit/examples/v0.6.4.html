@@ -1,0 +1,39 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+// modkit reads indexed BAM files, so samtools turns the alignments below into one
+const CLI = await new Aioli(["modkit/0.6.4", "samtools/1.25"], { printInterleaved: false });
+
+// Six reads with 5mC (m) and 5hmC (h) probabilities at their CpGs, as a basecaller writes them:
+// MM lists which cytosines have a call, ML the probabilities (0-255), all h values then all m values
+const reads = `@HD	VN:1.6	SO:coordinate
+@SQ	SN:chrT	LN:80
+read1	0	chrT	1	60	50M	*	0	0	ACGTTAGCATCGGATTACAGCGTTAACTCGATAGGCATACGTTCAGGACG	*	MM:Z:C+h?,0,1,1,1,1,1;C+m?,0,1,1,1,1,1;	ML:B:C,5,10,225,4,10,3,236,237,8,22,12,231
+read2	16	chrT	6	60	50M	*	0	0	AGCATCGGATTACAGCGTTAACTCGATAGGCATACGTTCAGGACGATTAC	*	MM:Z:C+h?,0,2,2,0,2;C+m?,0,2,2,0,2;	ML:B:C,3,10,4,225,10,237,240,0,14,243
+read3	0	chrT	15	60	50M	*	0	0	TTACAGCGTTAACTCGATAGGCATACGTTCAGGACGATTACACGTAGCTA	*	MM:Z:C+h?,1,1,1,1,1;C+m?,1,1,1,1,1;	ML:B:C,225,4,10,3,12,20,3,12,243,223
+read4	16	chrT	23	60	50M	*	0	0	TTAACTCGATAGGCATACGTTCAGGACGATTACACGTAGCTAAGTCCGAT	*	MM:Z:C+h?,0,2,0,2,2;C+m?,0,2,0,2,2;	ML:B:C,6,12,3,10,4,22,229,249,240,9
+read5	0	chrT	29	60	50M	*	0	0	CGATAGGCATACGTTCAGGACGATTACACGTAGCTAAGTCCGATAGCATG	*	MM:Z:C+h?,0,1,1,1,2;C+m?,0,1,1,1,2;	ML:B:C,4,10,3,12,6,15,12,252,235,28
+read6	16	chrT	31	60	50M	*	0	0	ATAGGCATACGTTCAGGACGATTACACGTAGCTAAGTCCGATAGCATGCA	*	MM:Z:C+h?,2,2,0,2;C+m?,2,2,0,2;	ML:B:C,6,12,3,10,3,241,230,240
+`;
+await CLI.mount([
+	{ name: "reads.sam", data: reads },
+	{ name: "ref.fa", data: ">chrT\nACGTTAGCATCGGATTACAGCGTTAACTCGATAGGCATACGTTCAGGACGATTACACGTAGCTAAGTCCGATAGCATGCA\n" },
+	{ name: "ref.fa.fai", data: "chrT\t80\t6\t80\t81\n" }
+]);
+await CLI.exec("samtools view -b -o reads.bam reads.sam");
+await CLI.exec("samtools index reads.bam");
+
+// bedMethyl: for each CpG, how many reads call it 5mC or 5hmC (column 11 is the percentage)
+const pileup = await CLI.exec("modkit pileup reads.bam - --ref ref.fa --cpg --modified-bases 5mC 5hmC --combine-strands");
+
+// Number of calls per modification, with and without the low-confidence ones
+const summary = await CLI.exec("modkit modbam summary reads.bam");
+
+document.getElementById("pileup").textContent = pileup.stdout;
+document.getElementById("summary").textContent = summary.stdout;
+</script>
+
+<h4>Output of <code>modkit pileup</code>:</h4>
+<pre id="pileup">Loading...</pre>
+
+<h4>Output of <code>modkit modbam summary</code>:</h4>
+<pre id="summary">Loading...</pre>

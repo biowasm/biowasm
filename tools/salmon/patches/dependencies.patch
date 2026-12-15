@@ -1,0 +1,185 @@
+--- a/cf1-rs-0.6.2/src/mphf.rs
++++ b/cf1-rs-0.6.2/src/mphf.rs
+@@ -138,7 +138,7 @@
+         // the allocator from committed memory (e.g. a mimalloc arena) instead of
+         // a fresh, lazily committed mapping, which raised the peak RSS.
+         let mut keys: Vec<KmerKey<K>> =
+-            Vec::with_capacity(clone_threshold.max(DEFAULT_CLONE_THRESHOLD));
++            Vec::new();
+         let mut per_bin_counts: Vec<usize> = Vec::with_capacity(num_bins);
+         let bins: Vec<usize> = (0..num_bins).collect();
+         let mut waves = bins.chunks(2 * rayon::current_num_threads());
+@@ -535,6 +535,7 @@
+     Kmer<K>: KmerBits,
+ {
+     let added: usize = parts.iter().map(Vec::len).sum();
++    keys.reserve(added);
+     assert!(keys.capacity() - keys.len() >= added, "key vector capacity");
+     let mut spare = &mut keys.spare_capacity_mut()[..added];
+     let mut slots = Vec::with_capacity(parts.len());
+--- a/cf1-rs-0.6.2/src/pipeline.rs
++++ b/cf1-rs-0.6.2/src/pipeline.rs
+@@ -18,8 +18,8 @@
+ pub fn peak_rss_mb() -> usize {
+     unsafe {
+         let mut usage: libc::rusage = std::mem::zeroed();
+-        if libc::getrusage(libc::RUSAGE_SELF, &mut usage) == 0 {
+-            let bytes = usage.ru_maxrss as usize;
++        if libc::getrusage(0, &mut usage) == 0 {
++            let bytes = 0;
+             if cfg!(target_os = "macos") {
+                 bytes / (1024 * 1024)
+             } else {
+--- a/epserde-0.13.2/Cargo.toml
++++ b/epserde-0.13.2/Cargo.toml
+@@ -46,7 +46,6 @@
+ [features]
+ default = [
+     "std",
+-    "mmap",
+     "derive",
+ ]
+ derive = ["epserde-derive"]
+--- a/libradicl-0.21.2/src/collation_spool.rs
++++ b/libradicl-0.21.2/src/collation_spool.rs
+@@ -416,10 +416,8 @@
+     }
+ }
+ 
+-#[cfg(unix)]
+ fn read_at(file: &File, output: &mut [u8], offset: u64) -> io::Result<usize> {
+-    use std::os::unix::fs::FileExt;
+-    file.read_at(output, offset)
++    io::Seek::seek(&mut &*file, io::SeekFrom::Start(offset)).and_then(|_| io::Read::read(&mut &*file, output))
+ }
+ 
+ #[cfg(windows)]
+--- a/needletail-0.7.4/Cargo.toml
++++ b/needletail-0.7.4/Cargo.toml
+@@ -60,7 +60,6 @@
+ [lib]
+ name = "needletail"
+ crate-type = [
+-    "cdylib",
+     "rlib",
+ ]
+ path = "src/lib.rs"
+--- a/paraseq-0.6.3/src/fastx.rs
++++ b/paraseq-0.6.3/src/fastx.rs
+@@ -192,7 +192,7 @@
+         let batch_size = (total_threads / threads_per_chunk).max(1);
+         let num_batches = total_chunks.div_ceil(batch_size);
+ 
+-        thread::scope(|scope| -> crate::Result<()> {
++        nothread::scope(|scope| -> crate::Result<()> {
+             let scope_fn = &scope_fn;
+ 
+             for batch_idx in 0..num_batches {
+--- a/piscem-rs-0.13.0/src/index/contig_table.rs
++++ b/piscem-rs-0.13.0/src/index/contig_table.rs
+@@ -250,11 +250,13 @@
+ fn packed_entry_at(words: &[usize], pos: usize, mask: u64) -> u64 {
+     let w = pos / 64;
+     let off = (pos % 64) as u32;
+-    let lo = (words[w] as u64) >> off;
++    let n = 64 / usize::BITS as usize;
++    let word = |i: usize| (0..n).fold(0, |v, j| v | (words.get(i * n + j).map_or(0, |&x| x as u64) << (j as u32 * usize::BITS)));
++    let lo = word(w) >> off;
+     // The next word holds the value's high bits when it straddles (`off > 0`
+     // and `off + width > 64`); otherwise the mask clears what it contributes.
+     // `(hi << 1) << (63 - off)` is `hi << (64 - off)` without a 64-bit shift.
+-    let hi = words.get(w + 1).map_or(0, |&x| x as u64);
++    let hi = word(w + 1);
+     (lo | ((hi << 1) << (63 - off))) & mask
+ }
+ 
+--- a/rapidgzip-core-0.3.2/src/read_at.rs
++++ b/rapidgzip-core-0.3.2/src/read_at.rs
+@@ -26,14 +26,13 @@
+     }
+ }
+ 
+-#[cfg(unix)]
+ impl ReadAt for File {
+     fn len(&self) -> io::Result<u64> {
+         self.metadata().map(|metadata| metadata.len())
+     }
+ 
+     fn read_at(&self, offset: u64, buffer: &mut [u8]) -> io::Result<usize> {
+-        std::os::unix::fs::FileExt::read_at(self, buffer, offset)
++        io::Seek::seek(&mut &*self, io::SeekFrom::Start(offset)).and_then(|_| io::Read::read(&mut &*self, buffer))
+     }
+ }
+ 
+--- a/rayon-core-1.13.0/src/lib.rs
++++ b/rayon-core-1.13.0/src/lib.rs
+@@ -275,7 +275,7 @@
+     /// will return an error. An `Ok` result indicates that this
+     /// is the first initialization of the thread pool.
+     pub fn build_global(self) -> Result<(), ThreadPoolBuildError> {
+-        let registry = registry::init_global_registry(self)?;
++        let registry = registry::global_registry();
+         registry.wait_until_primed();
+         Ok(())
+     }
+--- a/rayon-core-1.13.0/src/thread_pool/mod.rs
++++ b/rayon-core-1.13.0/src/thread_pool/mod.rs
+@@ -61,7 +61,8 @@
+     where
+         S: ThreadSpawn,
+     {
+-        let registry = Registry::new(builder)?;
++        let registry = crate::registry::global_registry().clone();
++        registry.increment_terminate_count();
+         Ok(ThreadPool { registry })
+     }
+ 
+--- a/sux-0.15.6/Cargo.toml
++++ b/sux-0.15.6/Cargo.toml
+@@ -85,7 +85,6 @@
+ mwhc = []
+ rayon = [
+     "dep:rayon",
+-    "dep:thread-priority",
+ ]
+ serde = [
+     "dep:serde",
+--- a/sux-0.15.6/src/func/vbuilder.rs
++++ b/sux-0.15.6/src/func/vbuilder.rs
+@@ -32,7 +32,6 @@
+ use std::sync::atomic::{AtomicBool, Ordering};
+ use std::time::Instant;
+ use sync_cell_slice::SyncSlice;
+-use thread_priority::ThreadPriority;
+ use value_traits::slices::{SliceByValue, SliceByValueMut};
+ 
+ use super::shard_edge::{Fuse3Shards, FuseAug3Shards, LOG2_MAX_SHARDS};
+@@ -1985,7 +1984,6 @@
+ 
+         let result = std::thread::scope(|scope| {
+             scope.spawn(move || {
+-                let _ = thread_priority::set_current_thread_priority(ThreadPriority::Max);
+                 let shard_stride = self.shard_edge.num_vertices() + shard_stride_padding;
+                 for val in shard_iter
+                     .into_iter()
+--- a/thread-broker-0.1.0/src/lib.rs
++++ b/thread-broker-0.1.0/src/lib.rs
+@@ -519,15 +519,15 @@
+ /// thread's CPU clock once, and [`Self::elapsed`] reads it once more. It does
+ /// not install periodic instrumentation or affect application hot paths.
+ #[doc(hidden)]
+-pub struct ThreadCpuTimer(Option<cpu_time::ThreadTime>);
++pub struct ThreadCpuTimer(Instant);
+ 
+ impl ThreadCpuTimer {
+     pub fn start() -> Self {
+-        Self(cpu_time::ThreadTime::try_now().ok())
++        Self(Instant::now())
+     }
+ 
+     pub fn elapsed(&self) -> Option<Duration> {
+-        self.0.as_ref()?.try_elapsed().ok()
++        Some(self.0.elapsed())
+     }
+ }
+ 

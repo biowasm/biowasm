@@ -1,0 +1,10 @@
+--- a/needletail-0.7.3/Cargo.toml
++++ b/needletail-0.7.3/Cargo.toml
+@@ -60,7 +60,6 @@
+ [lib]
+ name = "needletail"
+ crate-type = [
+-    "cdylib",
+     "rlib",
+ ]
+ path = "src/lib.rs"

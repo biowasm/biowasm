@@ -1,0 +1,249 @@
+diff --git a/src/bam.rs b/src/bam.rs
+index 9c87b45..ef7bd21 100644
+--- a/src/bam.rs
++++ b/src/bam.rs
+@@ -91,7 +91,7 @@ enum BamReaderSource {
+         buffer: Vec<FastqRecord>,
+         buf_pos: usize,
+         eof: bool,
+-        _handle: JoinHandle<()>,
++        _handle: Option<JoinHandle<()>>,
+     },
+ }
+ 
+@@ -512,8 +512,8 @@ impl BamReader {
+         if !path.exists() {
+             bail!("Input file not found: {}", path.display());
+         }
+-        let (tx_r1, rx_r1) = mpsc::sync_channel(BAM_READER_CHANNEL_BATCHES);
+-        let (tx_r2, rx_r2) = mpsc::sync_channel(BAM_READER_CHANNEL_BATCHES);
++        let (tx_r1, rx_r1) = mpsc::channel();
++        let (tx_r2, rx_r2) = mpsc::channel();
+         let tags_for_thread = preserve_tags.to_vec();
+         let path_for_thread = path.clone();
+ 
+@@ -521,7 +521,7 @@ impl BamReader {
+         // detaches the thread (per Rust semantics; the thread runs to
+         // completion regardless). Errors are surfaced to consumers via the
+         // channels, so we don't need to keep the handle around for joining.
+-        let _producer_handle: JoinHandle<()> = std::thread::spawn(move || {
++        (move || {
+             let mut inner = match open_inner(&path_for_thread) {
+                 Ok((r, _header)) => r,
+                 Err(e) => {
+@@ -547,8 +547,8 @@ impl BamReader {
+             const FREAD2: u16 = 0x80;
+ 
+             // Helper to dual-emit a fatal error message.
+-            let send_pair_err = |tx_r1: &mpsc::SyncSender<Result<Vec<FastqRecord>>>,
+-                                 tx_r2: &mpsc::SyncSender<Result<Vec<FastqRecord>>>,
++            let send_pair_err = |tx_r1: &mpsc::Sender<Result<Vec<FastqRecord>>>,
++                                 tx_r2: &mpsc::Sender<Result<Vec<FastqRecord>>>,
+                                  msg: String| {
+                 let _ = tx_r1.send(Err(anyhow::anyhow!("{}", msg)));
+                 let _ = tx_r2.send(Err(anyhow::anyhow!("{}", msg)));
+@@ -688,7 +688,7 @@ impl BamReader {
+                     }
+                 }
+             }
+-        });
++        })();
+ 
+         let r1 = Self {
+             source: BamReaderSource::Threaded {
+@@ -786,7 +786,7 @@ impl BamReader {
+                 buffer: Vec::new(),
+                 buf_pos: 0,
+                 eof: false,
+-                _handle: handle,
++                _handle: Some(handle),
+             },
+             preserved_tags,
+         })
+@@ -1437,8 +1437,8 @@ fn validate_and_normalize_seq_for_write(seq: &[u8]) -> Result<Vec<u8>> {
+ /// the paired-interleaved readers (only one of the two readers needs the
+ /// real handle; the other gets this). Cheap — the spawned thread exits
+ /// immediately. Workaround for the struct field needing a concrete value.
+-fn spawn_noop_joinhandle() -> JoinHandle<()> {
+-    std::thread::spawn(|| {})
++fn spawn_noop_joinhandle() -> Option<JoinHandle<()>> {
++    None
+ }
+ 
+ /// Open a BAM file, read its header, return both the reader and the parsed
+diff --git a/src/main.rs b/src/main.rs
+index a95a7fe..7ac8f8a 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -187,11 +187,10 @@ fn check_raw_alias(cli: &Cli, input: &Path, output_dir: Option<&Path>) -> Result
+ /// Symlink `input` to its `_raw` alias and return the guard that removes it.
+ fn stage_raw_alias(input: &Path, output_dir: Option<&Path>) -> Result<AliasGuard> {
+     let alias = naming::raw_alias_name(input, output_dir);
+-    let target = std::fs::canonicalize(input)
+-        .with_context(|| format!("Failed to resolve input path: {}", input.display()))?;
+ 
+     // `symlink` itself fails with EEXIST, so nothing created since the check is overwritten.
+-    if let Err(e) = std::os::unix::fs::symlink(&target, &alias) {
++    // WASI cannot resolve an absolute path and Emscripten has no hard links, so try both
++    if let Err(e) = std::fs::hard_link(input, &alias).or_else(|_| std::fs::soft_link(std::fs::canonicalize(input)?, &alias)) {
+         if e.kind() == std::io::ErrorKind::AlreadyExists {
+             return Err(stranded_alias_error(&alias));
+         }
+@@ -235,7 +234,6 @@ fn preflight_then_raw_qc(
+     }
+     naming::preflight_output_collisions(&planned, inputs, hint)?;
+     if cli.fastqc_raw {
+-        static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+         if !DONE.swap(true, std::sync::atomic::Ordering::SeqCst) {
+             run_pretrim_fastqc(cli)?;
+         }
+@@ -479,8 +477,12 @@ impl CommandLines {
+     }
+ }
+ 
++// Set once the raw FastQC pass has run; main() runs repeatedly in one instance, so it resets it
++static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++
+ fn main() -> Result<()> {
+-    env_logger::init();
++    let _ = env_logger::try_init();
++    DONE.store(false, std::sync::atomic::Ordering::SeqCst);
+ 
+     // Pre-parse rewrite for Perl-era `-r1`/`-r2` short flags before clap sees them.
+     // A bare `trim_galore` (no args) prints the full help to stdout and exits 0,
+diff --git a/src/report.rs b/src/report.rs
+index 42b49f3..345f6d1 100644
+--- a/src/report.rs
++++ b/src/report.rs
+@@ -14,14 +14,14 @@ pub struct TrimStats {
+     /// Per-adapter: number of trimming events (one read may count for multiple adapters across rounds)
+     pub reads_with_adapter: Vec<usize>,
+     /// Total bases quality-trimmed
+-    pub bases_quality_trimmed: usize,
++    pub bases_quality_trimmed: u64,
+     /// Total basepairs in input reads (before any trimming)
+-    pub total_bp_processed: usize,
++    pub total_bp_processed: u64,
+     /// Total basepairs written to output (after all trimming + filtering)
+-    pub total_bp_written: usize,
++    pub total_bp_written: u64,
+     /// Total basepairs after adapter/quality trimming but before length/pair filtering.
+     /// This matches what Cutadapt would have reported as "Total written (filtered)".
+-    pub total_bp_after_trim: usize,
++    pub total_bp_after_trim: u64,
+     /// Reads removed for being too short
+     pub too_short: usize,
+     /// Reads removed for being too long
+@@ -539,7 +539,7 @@ pub fn write_cutadapt_compatible_section<W: Write>(
+         w,
+         "Quality-trimmed:             {:>12} bp ({:.1}%)",
+         format_number(stats.bases_quality_trimmed),
+-        percentage(stats.bases_quality_trimmed, stats.total_bp_processed)
++        stats.bases_quality_trimmed as f64 / (stats.total_bp_processed as f64).max(1.0) * 100.0
+     )?;
+     // Same as reads: report bp after trimming but before length/pair filtering,
+     // matching what Cutadapt would have written.
+@@ -547,7 +547,7 @@ pub fn write_cutadapt_compatible_section<W: Write>(
+         w,
+         "Total written (filtered):    {:>12} bp ({:.1}%)",
+         format_number(stats.total_bp_after_trim),
+-        percentage(stats.total_bp_after_trim, stats.total_bp_processed)
++        stats.total_bp_after_trim as f64 / (stats.total_bp_processed as f64).max(1.0) * 100.0
+     )?;
+     writeln!(w)?;
+ 
+@@ -1079,7 +1079,7 @@ fn json_int<W: Write>(
+     w: &mut W,
+     indent: &str,
+     key: &str,
+-    value: usize,
++    value: impl std::fmt::Display,
+     comma: bool,
+ ) -> std::io::Result<()> {
+     writeln!(
+@@ -1213,7 +1213,7 @@ fn percentage(part: usize, total: usize) -> f64 {
+     }
+ }
+ 
+-fn format_number(n: usize) -> String {
++fn format_number(n: impl ToString) -> String {
+     // Add comma separators for readability
+     let s = n.to_string();
+     let mut result = String::with_capacity(s.len() + s.len() / 3);
+diff --git a/src/trimmer.rs b/src/trimmer.rs
+index 2e9922f..c1bf0fd 100644
+--- a/src/trimmer.rs
++++ b/src/trimmer.rs
+@@ -322,10 +322,10 @@ pub(crate) fn classify_single(
+     stats: &mut TrimStats,
+ ) -> SingleOutcome {
+     stats.total_reads += 1;
+-    stats.total_bp_processed += record.seq.len();
++    stats.total_bp_processed += record.seq.len() as u64;
+ 
+     let result = trim_read(record, config, false);
+-    stats.bases_quality_trimmed += result.quality_trimmed_bp;
++    stats.bases_quality_trimmed += result.quality_trimmed_bp as u64;
+     update_adapter_stats(stats, &result);
+     if result.rrbs_trimmed_3prime {
+         stats.rrbs_trimmed_3prime += 1;
+@@ -348,7 +348,7 @@ pub(crate) fn classify_single(
+     }
+ 
+     // Post-adapter length, before RRBS/poly-X/N-trim/clipping, matching Perl v0.6.x (#232).
+-    stats.total_bp_after_trim += result.bp_after_cutadapt;
++    stats.total_bp_after_trim += result.bp_after_cutadapt as u64;
+ 
+     match filters::filter_single_end(
+         record,
+@@ -357,7 +357,7 @@ pub(crate) fn classify_single(
+         config.max_n.clone(),
+     ) {
+         FilterResult::Pass => {
+-            stats.total_bp_written += record.seq.len();
++            stats.total_bp_written += record.seq.len() as u64;
+             stats.reads_written += 1;
+             SingleOutcome::Pass
+         }
+@@ -406,15 +406,15 @@ pub(crate) fn classify_paired(
+ ) -> PairOutcome {
+     stats_r1.total_reads += 1;
+     stats_r2.total_reads += 1;
+-    stats_r1.total_bp_processed += r1.seq.len();
+-    stats_r2.total_bp_processed += r2.seq.len();
++    stats_r1.total_bp_processed += r1.seq.len() as u64;
++    stats_r2.total_bp_processed += r2.seq.len() as u64;
+     pair_stats.pairs_analyzed += 1;
+ 
+     let res_r1 = trim_read(r1, config, false);
+     let res_r2 = trim_read(r2, config, true);
+ 
+-    stats_r1.bases_quality_trimmed += res_r1.quality_trimmed_bp;
+-    stats_r2.bases_quality_trimmed += res_r2.quality_trimmed_bp;
++    stats_r1.bases_quality_trimmed += res_r1.quality_trimmed_bp as u64;
++    stats_r2.bases_quality_trimmed += res_r2.quality_trimmed_bp as u64;
+     update_adapter_stats(stats_r1, &res_r1);
+     update_adapter_stats(stats_r2, &res_r2);
+     if res_r1.rrbs_trimmed_3prime {
+@@ -457,8 +457,8 @@ pub(crate) fn classify_paired(
+     }
+ 
+     // Post-adapter length, before RRBS/poly-X/N-trim/clipping, matching Perl v0.6.x (#232).
+-    stats_r1.total_bp_after_trim += res_r1.bp_after_cutadapt;
+-    stats_r2.total_bp_after_trim += res_r2.bp_after_cutadapt;
++    stats_r1.total_bp_after_trim += res_r1.bp_after_cutadapt as u64;
++    stats_r2.total_bp_after_trim += res_r2.bp_after_cutadapt as u64;
+ 
+     match filters::filter_paired_end(
+         r1,
+@@ -469,8 +469,8 @@ pub(crate) fn classify_paired(
+         unpaired,
+     ) {
+         PairFilterResult::Pass => {
+-            stats_r1.total_bp_written += r1.seq.len();
+-            stats_r2.total_bp_written += r2.seq.len();
++            stats_r1.total_bp_written += r1.seq.len() as u64;
++            stats_r2.total_bp_written += r2.seq.len() as u64;
+             stats_r1.reads_written += 1;
+             stats_r2.reads_written += 1;
+             PairOutcome::Pass

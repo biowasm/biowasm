@@ -1,0 +1,81 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index e3d9e03..93c98b6 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -22,7 +22,6 @@ clap = { version="4.*", features = ["cargo"] } # cargo feature required for crat
+ clap_complete = "4.*"
+ log = "0.4.*"
+ env_logger = "0.11.*"
+-nix = { version="0.29.*", features = ["fs"] }
+ tempdir = "0.3.*"
+ tempfile = "3.*"
+ ansi_term = "0.12"
+diff --git a/src/lib.rs b/src/lib.rs
+index b50cc0e..0828bc1 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -24,7 +24,13 @@ extern crate bio;
+ extern crate log;
+ 
+ extern crate env_logger;
+-extern crate nix;
++// nix has no WebAssembly target. It only made named pipes for the read mappers, which cannot run here
++mod nix {
++    pub mod sys { pub mod stat { pub enum Mode { S_IRWXU } } }
++    pub mod unistd {
++        pub fn mkfifo<P>(_: &P, _: super::sys::stat::Mode) -> Result<(), ()> { Err(()) }
++    }
++}
+ extern crate rand;
+ extern crate rust_htslib;
+ extern crate tempdir;
+diff --git a/src/mosdepth_genome_coverage_estimators.rs b/src/mosdepth_genome_coverage_estimators.rs
+index aad6e9c..0f2513b 100644
+--- a/src/mosdepth_genome_coverage_estimators.rs
++++ b/src/mosdepth_genome_coverage_estimators.rs
+@@ -596,7 +596,8 @@ impl MosdepthGenomeCoverageEstimator for CoverageEstimator {
+                             counts[0] += unobserved_contig_length;
+ 
+                             let mut num_accounted_for: usize = 0;
+-                            let mut total: usize = 0;
++                            // 64-bit as on native: the summed coverage overflows 32 bits
++                            let mut total: u64 = 0;
+                             let mut started = false;
+                             for (i, num_covered) in counts.iter().enumerate() {
+                                 num_accounted_for += *num_covered as usize;
+@@ -618,21 +619,21 @@ impl MosdepthGenomeCoverageEstimator for CoverageEstimator {
+                                                 false => 0,
+                                             };
+                                             debug!("num wanted1: {num_wanted}");
+-                                            total += num_wanted * i;
++                                            total += num_wanted as u64 * i as u64;
+                                             break;
+                                         } else {
+-                                            total += *num_covered as usize * i;
++                                            total += *num_covered * i as u64;
+                                         }
+                                     } else if num_accounted_for > max_index {
+                                         // all coverages are the same in the trimmed set
+-                                        total = (max_index - min_index + 1) * i;
++                                        total = (max_index - min_index + 1) as u64 * i as u64;
+                                         started = true
+                                     } else if num_accounted_for < min_index {
+                                         debug!("too few on first")
+                                     } else {
+                                         let num_wanted = num_accounted_for - min_index + 1;
+                                         debug!("num wanted2: {num_wanted}");
+-                                        total = num_wanted * i;
++                                        total = num_wanted as u64 * i as u64;
+                                         started = true;
+                                     }
+                                 }
+@@ -799,7 +800,8 @@ impl MosdepthGenomeCoverageEstimator for CoverageEstimator {
+                                 if *num_covered == 0 {
+                                     continue;
+                                 }
+-                                let nc = *num_covered as usize;
++                                // 64-bit as on native: ex * ex below overflows 32 bits
++                                let (x, k, nc) = (x as u64, k as u64, *num_covered);
+                                 ex += (x - k) * nc;
+                                 ex2 += (x - k) * (x - k) * nc;
+                             }

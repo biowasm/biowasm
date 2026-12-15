@@ -1,0 +1,233 @@
+--- a/bird_tool_utils-0.5.2/src/clap_utils.rs
++++ b/bird_tool_utils-0.5.2/src/clap_utils.rs
+@@ -25,12 +25,13 @@
+     }
+     if specified || is_last {
+         let mut builder = Builder::new();
+-        builder.filter_level(log_level);
++        builder.filter_level(LevelFilter::Trace);
+         if env::var("RUST_LOG").is_ok() {
+             builder.parse_filters(&env::var("RUST_LOG").unwrap());
+         }
+-        if builder.try_init().is_err() {
+-            panic!("Failed to set log level - has it been specified multiple times? Error was {}", builder.try_init().unwrap_err())
++        // main() runs repeatedly in one instance: the logger is installed once, its level set on every call
++        if builder.try_init().is_err() || env::var("RUST_LOG").is_err() {
++            log::set_max_level(log_level);
+         }
+     }
+     if is_last {
+--- a/finch-0.6.2/Cargo.toml
++++ b/finch-0.6.2/Cargo.toml
+@@ -43,7 +43,6 @@
+ [lib]
+ name = "finch"
+ crate-type = [
+-    "cdylib",
+     "rlib",
+ ]
+ path = "src/lib.rs"
+@@ -54,9 +53,6 @@
+ [dependencies.capnp]
+ version = "0.14"
+ 
+-[dependencies.memmap]
+-version = "0.7.0"
+-
+ [dependencies.murmurhash3]
+ version = "0.0.5"
+ 
+--- a/finch-0.6.2/src/lib.rs
++++ b/finch-0.6.2/src/lib.rs
+@@ -2,7 +2,6 @@
+ use std::io::{stdin, BufReader, Read};
+ use std::path::Path;
+ 
+-use memmap::MmapOptions;
+ use needletail::parse_fastx_reader;
+ use needletail::parser::Format;
+ use rayon::prelude::*;
+@@ -107,7 +106,7 @@
+         let mut buf_reader = BufReader::new(file);
+         read_finch_file(&mut buf_reader)
+     } else if filename.ends_with(FINCH_EXT) || filename.ends_with(".json") {
+-        let mapped = unsafe { MmapOptions::new().map(&file)? };
++        let mapped = std::fs::read(p)?;
+         let multisketch: MultiSketch =
+             serde_json::from_slice(&mapped).map_err(|_| format_err!("Error parsing {:?}", &p))?;
+         multisketch.to_sketches()
+--- a/galah-0.5.2/src/checkm2.rs
++++ b/galah-0.5.2/src/checkm2.rs
+@@ -1,8 +1,7 @@
+ use crate::QualityFinder;
+ use checkm::GenomeQuality;
+ use std::collections::HashMap;
+-#[cfg(target_family = "unix")]
+-use std::os::unix::fs::symlink;
++use std::fs::soft_link as symlink;
+ #[cfg(target_family = "windows")]
+ use std::os::windows::fs::symlink_file as symlink;
+ use std::path::Path;
+--- a/galah-0.5.2/src/cluster_argument_parsing.rs
++++ b/galah-0.5.2/src/cluster_argument_parsing.rs
+@@ -1,7 +1,6 @@
+ use std;
+ use std::io::Write;
+-#[cfg(target_family = "unix")]
+-use std::os::unix::fs::symlink;
++use std::fs::soft_link as symlink;
+ #[cfg(target_family = "windows")]
+ use std::os::windows::fs::symlink_file as symlink;
+ 
+@@ -212,7 +211,7 @@
+                 .ok()
+                 .and_then(|pb| pb.file_name().map(|s| s.to_os_string()))
+                 .and_then(|s| s.into_string().ok())
+-                .expect("Failed to find running program basename")
++                .unwrap_or("coverm".to_string())
+         )),
+         ansi_term::Colour::Green.paint("Cluster (dereplicate) genomes"),
+         ansi_term::Colour::Purple.paint(format!(
+@@ -225,7 +224,7 @@
+             .ok()
+             .and_then(|pb| pb.file_name().map(|s| s.to_os_string()))
+             .and_then(|s| s.into_string().ok())
+-            .expect("Failed to find running program basename"),
++            .unwrap_or("coverm".to_string()),
+         ansi_term::Colour::Purple.paint(
+             "Example: Dereplicate a set of genomes with paths specified in genomes.txt at\n\
+             95% ANI, after a preclustering at 90% using the MinHash finch method, and\n\
+@@ -235,7 +234,7 @@
+             .ok()
+             .and_then(|pb| pb.file_name().map(|s| s.to_os_string()))
+             .and_then(|s| s.into_string().ok())
+-            .expect("Failed to find running program basename"),
++            .unwrap_or("coverm".to_string()),
+         ansi_term::Colour::Purple.paint(
+             "Example: Dereplicate a set of genome representatives against a set of reference genomes,\n\
+             output the cluster definition to clusters.tsv:\n\
+@@ -247,7 +246,7 @@
+             .ok()
+             .and_then(|pb| pb.file_name().map(|s| s.to_os_string()))
+             .and_then(|s| s.into_string().ok())
+-            .expect("Failed to find running program basename"),
++            .unwrap_or("coverm".to_string()),
+         ansi_term::Colour::Purple.paint(
+             "Example: Dereplicate a set of contigs within FASTA files using small-genomes settings\n\
+             (recommended for contigs < 20kb). Can be used for virus or plasmid clustering:"
+@@ -256,12 +255,12 @@
+             .ok()
+             .and_then(|pb| pb.file_name().map(|s| s.to_os_string()))
+             .and_then(|s| s.into_string().ok())
+-            .expect("Failed to find running program basename"),
++            .unwrap_or("coverm".to_string()),
+         std::env::current_exe()
+             .ok()
+             .and_then(|pb| pb.file_name().map(|s| s.to_os_string()))
+             .and_then(|s| s.into_string().ok())
+-            .expect("Failed to find running program basename"),
++            .unwrap_or("coverm".to_string()),
+     );
+ }
+ 
+--- a/needletail-0.5.1/Cargo.toml
++++ b/needletail-0.5.1/Cargo.toml
+@@ -43,7 +43,6 @@
+ 
+ [lib]
+ crate-type = [
+-    "cdylib",
+     "rlib",
+ ]
+ bench = false
+--- a/rust-htslib-0.46.0/src/bam/mod.rs
++++ b/rust-htslib-0.46.0/src/bam/mod.rs
+@@ -42,6 +42,8 @@
+ unsafe fn set_threads(htsfile: *mut htslib::htsFile, n_threads: usize) -> Result<()> {
+     assert!(n_threads != 0, "n_threads must be > 0");
+ 
++    // No threads in WebAssembly: htslib reads and writes on the calling thread
++    return Ok(());
+     if htslib::hts_set_threads(htsfile, n_threads as i32) != 0 {
+         Err(Error::SetThreads)
+     } else {
+@@ -1125,7 +1127,7 @@
+             );
+ 
+             (*rec).text = text as *mut c_char;
+-            (*rec).l_text = l_text as u64;
++            (*rec).l_text = l_text as _;
+             rec
+         };
+ 
+@@ -1390,9 +1392,9 @@
+                 header_string.len(),
+             );
+ 
+-            let rec = htslib::sam_hdr_parse((l_text + 1) as u64, text as *const c_char);
++            let rec = htslib::sam_hdr_parse((l_text + 1) as _, text as *const c_char);
+             (*rec).text = text as *mut c_char;
+-            (*rec).l_text = l_text as u64;
++            (*rec).l_text = l_text as _;
+             rec
+         };
+ 
+--- a/rust-htslib-0.46.0/src/bam/record.rs
++++ b/rust-htslib-0.46.0/src/bam/record.rs
+@@ -152,8 +152,8 @@
+ 
+         let mut sam_string = htslib::kstring_t {
+             s: sam_copy.as_ptr() as *mut c_char,
+-            l: sam_copy.len() as u64,
+-            m: sam_copy.len() as u64,
++            l: sam_copy.len() as _,
++            m: sam_copy.len() as _,
+         };
+ 
+         let succ = unsafe {
+@@ -286,12 +286,12 @@
+ 
+     /// Get insert size.
+     pub fn insert_size(&self) -> i64 {
+-        self.inner().core.isize
++        self.inner().core.isize_
+     }
+ 
+     /// Set insert size.
+     pub fn set_insert_size(&mut self, insert_size: i64) {
+-        self.inner_mut().core.isize = insert_size;
++        self.inner_mut().core.isize_ = insert_size;
+     }
+ 
+     fn qname_capacity(&self) -> usize {
+--- a/rust-htslib-0.46.0/src/bcf/record.rs
++++ b/rust-htslib-0.46.0/src/bcf/record.rs
+@@ -1008,7 +1008,7 @@
+     }
+ 
+     pub fn remove_alleles(&mut self, remove: &[bool]) -> Result<()> {
+-        let rm_set = unsafe { htslib::kbs_init(remove.len() as u64) };
++        let rm_set = unsafe { htslib::kbs_init(remove.len() as _) };
+ 
+         for (i, &r) in remove.iter().enumerate() {
+             if r {
+--- a/rust-htslib-0.46.0/src/bgzf/mod.rs
++++ b/rust-htslib-0.46.0/src/bgzf/mod.rs
+@@ -115,7 +115,7 @@
+             htslib::bgzf_read(
+                 self.inner,
+                 buf.as_mut_ptr() as *mut libc::c_void,
+-                buf.len() as u64,
++                buf.len() as _,
+             )
+         };
+         if nbytes < 0 {
+@@ -261,7 +261,7 @@
+             htslib::bgzf_write(
+                 self.inner,
+                 buf.as_ptr() as *mut libc::c_void,
+-                buf.len() as u64,
++                buf.len() as _,
+             )
+         };
+         if nbytes < 0 {

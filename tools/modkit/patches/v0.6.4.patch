@@ -1,0 +1,278 @@
+diff --git a/modkit-core/src/bedmethyl_util/subcommands.rs b/modkit-core/src/bedmethyl_util/subcommands.rs
+index 96cf1b5..8ca3c64 100644
+--- a/modkit-core/src/bedmethyl_util/subcommands.rs
++++ b/modkit-core/src/bedmethyl_util/subcommands.rs
+@@ -656,7 +656,7 @@ impl EntryToBigWig {
+             !self.force_chromosome_ordering,
+         );
+ 
+-        let rt = tokio::runtime::Builder::new_multi_thread()
++        let rt = tokio::runtime::Builder::new_current_thread()
+             .worker_threads(self.nthreads)
+             .build()?;
+ 
+diff --git a/modkit-core/src/extract/subcommand.rs b/modkit-core/src/extract/subcommand.rs
+index 42b4d6e..28464d0 100644
+--- a/modkit-core/src/extract/subcommand.rs
++++ b/modkit-core/src/extract/subcommand.rs
+@@ -1082,7 +1082,7 @@ impl EntryReadStats {
+         };
+ 
+         let reader_handle =
+-            std::thread::spawn(move || read_processor.process_bam());
++            crate::util::spawn(move || read_processor.process_bam());
+ 
+         let mut errs = FxHashMap::default();
+         let done_records = mpb.add(get_ticker());
+diff --git a/modkit-core/src/extract/util.rs b/modkit-core/src/extract/util.rs
+index e628a9b..ddc87ad 100644
+--- a/modkit-core/src/extract/util.rs
++++ b/modkit-core/src/extract/util.rs
+@@ -782,7 +782,7 @@ impl<const SIZE: usize> ReadModStatsProcessor<SIZE> {
+ 
+     pub(super) fn process_bam(&mut self) {
+         let get_mem = || -> Result<ReadModsStatsRecord<SIZE>, ()> {
+-            match self.in_channel.recv() {
++            match self.in_channel.try_recv().or_else(|_| Ok::<_, ()>(ReadModsStatsRecord::empty())) {
+                 Ok(mem) => Ok(mem),
+                 Err(_) => Err(()),
+             }
+diff --git a/modkit-core/src/modbam_util/subcommands.rs b/modkit-core/src/modbam_util/subcommands.rs
+index 509b270..a427492 100644
+--- a/modkit-core/src/modbam_util/subcommands.rs
++++ b/modkit-core/src/modbam_util/subcommands.rs
+@@ -349,7 +349,7 @@ impl EntryCheckTags {
+         let with_progress = !self.suppress_progress;
+         let n_reads = self.num_reads;
+         let threads = self.threads;
+-        std::thread::spawn(move || {
++        crate::util::spawn(move || {
+             let mut records_used = 0usize;
+             for super_batch in feeder {
+                 let total_batch_length =
+diff --git a/modkit-core/src/motifs/mod.rs b/modkit-core/src/motifs/mod.rs
+index 551cb7e..0792ed4 100644
+--- a/modkit-core/src/motifs/mod.rs
++++ b/modkit-core/src/motifs/mod.rs
+@@ -1240,7 +1240,7 @@ fn load_bedmethyl(
+ 
+     let (snd, rcv) = crossbeam::channel::bounded(1000);
+     let ref_seqs_reader = reference_sequences.clone();
+-    std::thread::spawn(move || {
++    crate::util::spawn(move || {
+         if let Ok(handler) = tbx_reader {
+             let contigs = if let Some(ctg) = contig {
+                 let contig_length = ref_seqs_reader
+diff --git a/modkit-core/src/pileup/subcommand.rs b/modkit-core/src/pileup/subcommand.rs
+index 4503f99..756fb0c 100644
+--- a/modkit-core/src/pileup/subcommand.rs
++++ b/modkit-core/src/pileup/subcommand.rs
+@@ -1549,7 +1549,7 @@ impl ModBamPileup {
+         }
+         let mpb_handle = master_progress.clone();
+ 
+-        let source = std::thread::spawn({
++        let source = crate::util::spawn({
+             let results_handle = results_tx.clone();
+             let feeder = feeder
+                 .into_iter()
+@@ -1564,7 +1564,7 @@ impl ModBamPileup {
+                 .filter_map(|r| r.ok());
+             move || {
+                 let get_mem = || -> Result<ModBasePileup2, ()> {
+-                    match empties_rx.recv() {
++                    match empties_rx.try_recv().or_else(|_| Ok::<_, ()>(ModBasePileup2::new_empty())) {
+                         Ok(mem) => Ok(mem),
+                         Err(_) => Err(()),
+                     }
+@@ -1592,7 +1592,7 @@ impl ModBamPileup {
+         for mut worker_state in workers {
+             let jobs_rx = jobs_rx.clone();
+             let results_tx = results_tx.clone();
+-            handles.push(std::thread::spawn(move || {
++            handles.push(crate::util::spawn(move || {
+                 while let Ok((seq, item, mem)) = jobs_rx.recv() {
+                     let out = worker_state.process(item, mem);
+                     // If collector disappeared, we can exit.
+@@ -1605,7 +1605,7 @@ impl ModBamPileup {
+         drop(results_tx);
+         drop(jobs_rx);
+ 
+-        let aggregator = std::thread::spawn(move || {
++        let aggregator = crate::util::spawn(move || {
+             let mut next_seq = 0usize;
+             let mut buffer: BTreeMap<usize, anyhow::Result<ModBasePileup2>> =
+                 BTreeMap::new();
+diff --git a/modkit-core/src/repair_tags.rs b/modkit-core/src/repair_tags.rs
+index 3aa8f2a..21cfbca 100644
+--- a/modkit-core/src/repair_tags.rs
++++ b/modkit-core/src/repair_tags.rs
+@@ -60,7 +60,7 @@ impl RepairTags {
+              {pool_threads} to process records"
+         );
+ 
+-        let (pair_snd, pair_rcv) = std::sync::mpsc::sync_channel(1000);
++        let (pair_snd, pair_rcv) = std::sync::mpsc::channel();
+         let mut donor_records = bam::Reader::from_path(&self.donor_bam)?;
+         donor_records.set_threads(threads_per_reader)?;
+         let mut acceptor_records = bam::Reader::from_path(&self.acceptor_bam)?;
+@@ -88,7 +88,7 @@ impl RepairTags {
+         let written_ticker =
+             master_progress.add(get_ticker()).with_message("~records written");
+ 
+-        std::thread::spawn(move || {
++        crate::util::spawn(move || {
+             let pair_iter = ZipRecordsIter::new(
+                 donor_records.records(),
+                 acceptor_records.records(),
+@@ -108,12 +108,12 @@ impl RepairTags {
+             }
+         });
+ 
+-        let (repair_snd, repair_rcv) = std::sync::mpsc::sync_channel(1000);
++        let (repair_snd, repair_rcv) = std::sync::mpsc::channel();
+         let pool = rayon::ThreadPoolBuilder::new()
+             .num_threads(pool_threads)
+             .build()
+             .context("failed to make thread pool")?;
+-        std::thread::spawn(move || {
++        crate::util::spawn(move || {
+             pool.install(|| {
+                 pair_rcv.into_iter().par_bridge().for_each(|record_pair| {
+                     let repaired = repair_record_pair(record_pair);
+diff --git a/modkit-core/src/sample_probs/mod.rs b/modkit-core/src/sample_probs/mod.rs
+index a0080af..1325f8d 100644
+--- a/modkit-core/src/sample_probs/mod.rs
++++ b/modkit-core/src/sample_probs/mod.rs
+@@ -1370,7 +1370,7 @@ pub(crate) fn run_extract_probs_workers(
+         return_mem.send(QualHist::default()).expect("should stage memory 2");
+     }
+ 
+-    let source_thread = std::thread::spawn({
++    let source_thread = crate::util::spawn({
+         let results_tx = snd_results.clone();
+         let mpb_handle = multi_progress.clone();
+         let chrom_coord_feeder = feeder
+@@ -1390,7 +1390,7 @@ pub(crate) fn run_extract_probs_workers(
+             .filter_map(|r| r.ok());
+         move || {
+             let get_mem = || -> Result<QualHist, ()> {
+-                match rcv_mem.recv() {
++                match rcv_mem.try_recv().or_else(|_| Ok::<_, ()>(QualHist::default())) {
+                     Ok(qh) => Ok(qh),
+                     Err(_) => Err(()),
+                 }
+@@ -1415,7 +1415,7 @@ pub(crate) fn run_extract_probs_workers(
+     for mut worker in workers {
+         let rcv_work = rcv_work.clone();
+         let snd_results = snd_results.clone();
+-        worker_handles.push(std::thread::spawn(move || {
++        worker_handles.push(crate::util::spawn(move || {
+             while let Ok((chrom_coords, mem)) = rcv_work.recv() {
+                 let result = worker.process(chrom_coords, mem);
+                 if snd_results.send(result).is_err() {
+diff --git a/modkit-core/src/util.rs b/modkit-core/src/util.rs
+index 7323a1a..06d3ee7 100644
+--- a/modkit-core/src/util.rs
++++ b/modkit-core/src/util.rs
+@@ -45,6 +45,17 @@ pub(crate) const DEFAULT_NUM_READS: usize = 10_042;
+ pub const TAB: char = '\t';
+ pub const MISSING_SYMBOL: &'static str = ".";
+ 
++/// Stands in for `std::thread::spawn`, since threads cannot start here: runs `f` right away
++pub(crate) fn spawn<T>(f: impl FnOnce() -> T) -> JoinHandle<T> {
++    JoinHandle(f())
++}
++pub(crate) struct JoinHandle<T>(T);
++impl<T> JoinHandle<T> {
++    pub(crate) fn join(self) -> std::thread::Result<T> {
++        Ok(self.0)
++    }
++}
++
+ pub(crate) fn create_out_directory<T: AsRef<std::ffi::OsStr>>(
+     raw_path: T,
+ ) -> anyhow::Result<()> {
+diff --git a/modkit-core/src/writers.rs b/modkit-core/src/writers.rs
+index e1b16e9..7ec41ca 100644
+--- a/modkit-core/src/writers.rs
++++ b/modkit-core/src/writers.rs
+@@ -1420,7 +1420,7 @@ where
+ 
+         // TODO: make the "buff"s part of the object.
+         std::thread::scope(|scope| {
+-            let hp1_handle = scope.spawn(|| {
++            let hp1_handle = crate::util::spawn(|| {
+                 let mut buff = Cursor::new(vec![0u8; 1 << 20]);
+                 for pfc in hp1.iter().filter(|x| x.is_valid()) {
+                     format_feature_counts2(chrom_name, &mut buff, pfc, false)
+@@ -1434,7 +1434,7 @@ where
+                 let pos = buff.position() as usize;
+                 self.hp1_writer.write(&buff.get_ref()[..pos]).unwrap();
+             });
+-            let hp2_handle = scope.spawn(|| {
++            let hp2_handle = crate::util::spawn(|| {
+                 let mut buff = Cursor::new(vec![0u8; 1 << 20]);
+                 for pfc in hp2.iter().filter(|x| x.is_valid()) {
+                     format_feature_counts2(chrom_name, &mut buff, pfc, false)
+@@ -1448,7 +1448,7 @@ where
+                 let pos = buff.position() as usize;
+                 self.hp2_writer.write(&buff.get_ref()[..pos]).unwrap();
+             });
+-            let combined_handle = scope.spawn(|| {
++            let combined_handle = crate::util::spawn(|| {
+                 let mut buff = Cursor::new(vec![0u8; 1 << 20]);
+                 for pfc in combined_counts.iter().filter(|x| x.is_valid()) {
+                     format_feature_counts2(&chrom_name, &mut buff, pfc, false)
+diff --git a/modkit-logging/src/lib.rs b/modkit-logging/src/lib.rs
+index 4a25b6c..8e05de9 100644
+--- a/modkit-logging/src/lib.rs
++++ b/modkit-logging/src/lib.rs
+@@ -64,7 +64,11 @@ pub fn init_logging_smart(
+             .unwrap()
+     };
+ 
+-    let handle = log4rs::init_config(config).expect("failed to init logging");
++    // main() runs repeatedly in one instance, and the logger can only be installed once
++    static HANDLE: std::sync::OnceLock<Handle> = std::sync::OnceLock::new();
++    let mut config = Some(config);
++    let handle = HANDLE.get_or_init(|| log4rs::init_config(config.take().unwrap()).expect("failed to init logging")).clone();
++    config.map(|config| handle.set_config(config));
+     let command_line = std::env::args().collect::<Vec<String>>().join(" ");
+     debug!("command line: {command_line}");
+     handle
+diff --git a/modkit/Cargo.toml b/modkit/Cargo.toml
+index 61c823c..34e9d94 100644
+--- a/modkit/Cargo.toml
++++ b/modkit/Cargo.toml
+@@ -12,7 +12,6 @@ itertools = "0.12.1"
+ log = "0.4.0"
+ mod_kit = { path = "../modkit-core" }
+ modkit-logging = { path = "../modkit-logging" }
+-ochm = { path = "../ochm" }
+ rayon = "1.8.0"
+ rust-htslib = "0.46.0"
+ rustc-hash = "1.1.0"
+diff --git a/modkit/src/commands.rs b/modkit/src/commands.rs
+index c893d1e..4cb26e4 100644
+--- a/modkit/src/commands.rs
++++ b/modkit/src/commands.rs
+@@ -97,10 +97,6 @@ pub enum Commands {
+     #[clap(subcommand)]
+     #[command(name = "modbam", alias = "mb")]
+     ModBam(EntryModBam),
+-    /// Identify regions of open chromatin based on exogenous 6mA signal
+-    #[clap(subcommand)]
+-    #[command(name = "open-chromatin", alias = "oc")]
+-    OpenChromatin(ochm::subcommand::OpenChromatin),
+     #[command(hide = true)]
+     GenerateShellCompletions {
+         /// The shell to generate the completions for
+@@ -130,7 +126,6 @@ impl Commands {
+             Self::Stats(x) => x.run(),
+             Self::BedMethyl(x) => x.run(),
+             Self::ModBam(x) => x.run(),
+-            Self::OpenChromatin(x) => x.run(),
+             Self::GenerateShellCompletions { shell } => {
+                 use clap::{CommandFactory as _, Parser};
+ 

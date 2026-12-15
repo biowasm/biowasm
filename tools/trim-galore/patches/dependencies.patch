@@ -1,0 +1,42 @@
+--- a/fastqc-rust-1.1.1/src/sequence/fastq.rs
++++ b/fastqc-rust-1.1.1/src/sequence/fastq.rs
+@@ -462,7 +462,7 @@ impl FastQFile {
+                     )
+                 }
+                 _ => {
+-                    let pos_handle = file.try_clone()?;
++                    let pos_handle = File::open(path)?;
+                     (
+                         ReaderKind::Plain(BufReader::with_capacity(READ_BUFFER, file)),
+                         Progress::FilePosition(pos_handle),
+--- a/rapidgzip-core-0.3.1/src/read_at.rs
++++ b/rapidgzip-core-0.3.1/src/read_at.rs
+@@ -26,14 +26,14 @@ pub trait ReadAt: Send + Sync {
+     }
+ }
+ 
+-#[cfg(unix)]
+ impl ReadAt for File {
+     fn len(&self) -> io::Result<u64> {
+         self.metadata().map(|metadata| metadata.len())
+     }
+ 
+     fn read_at(&self, offset: u64, buffer: &mut [u8]) -> io::Result<usize> {
+-        std::os::unix::fs::FileExt::read_at(self, buffer, offset)
++        io::Seek::seek(&mut &*self, io::SeekFrom::Start(offset))?;
++        io::Read::read(&mut &*self, buffer)
+     }
+ }
+ 
+--- a/rayon-core-1.13.0/src/thread_pool/mod.rs
++++ b/rayon-core-1.13.0/src/thread_pool/mod.rs
+@@ -61,7 +61,8 @@ impl ThreadPool {
+     where
+         S: ThreadSpawn,
+     {
+-        let registry = Registry::new(builder)?;
++        let registry = crate::registry::global_registry().clone();
++        registry.increment_terminate_count();
+         Ok(ThreadPool { registry })
+     }
+ 

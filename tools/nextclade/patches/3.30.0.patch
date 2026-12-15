@@ -1,0 +1,197 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index e3bf09a60..4c130181d 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -37,7 +37,7 @@ clap-markdown = "=0.1.5"
+ clap_complete = "=4.5.64"
+ clap_complete_fig = "=4.5.2"
+ color-eyre = "=0.6.5"
+-comfy-table = "=7.2.1"
++comfy-table = { version = "=7.2.1", default-features = false }
+ console = "=0.16.2"
+ console_error_panic_hook = "=0.1.7"
+ criterion = { version = "=0.8.1", features = ["html_reports"] }
+diff --git a/packages/nextclade-cli/Cargo.toml b/packages/nextclade-cli/Cargo.toml
+index 51f4e7064..f6108af25 100644
+--- a/packages/nextclade-cli/Cargo.toml
++++ b/packages/nextclade-cli/Cargo.toml
+@@ -40,7 +40,6 @@ owo-colors = { workspace = true }
+ pretty_assertions = { workspace = true }
+ rayon = { workspace = true }
+ regex = { workspace = true }
+-reqwest = { workspace = true }
+ rustls = { workspace = true }
+ schemars = { workspace = true }
+ secrecy = { workspace = true }
+diff --git a/packages/nextclade-cli/src/cli/mod.rs b/packages/nextclade-cli/src/cli/mod.rs
+index 7f93c1001..b4840db47 100644
+--- a/packages/nextclade-cli/src/cli/mod.rs
++++ b/packages/nextclade-cli/src/cli/mod.rs
+@@ -5,6 +5,7 @@ pub mod nextclade_loop;
+ pub mod nextclade_ordered_writer;
+ pub mod nextclade_read_annotation;
+ pub mod nextclade_seq_sort;
++pub mod nothread;
+ pub mod print_help_markdown;
+ pub mod stdout;
+ pub mod upstream_failure;
+diff --git a/packages/nextclade-cli/src/cli/nextclade_loop.rs b/packages/nextclade-cli/src/cli/nextclade_loop.rs
+index 9f5fb5527..2428d7b02 100644
+--- a/packages/nextclade-cli/src/cli/nextclade_loop.rs
++++ b/packages/nextclade-cli/src/cli/nextclade_loop.rs
+@@ -70,10 +70,10 @@ pub fn nextclade_run(mut run_args: NextcladeRunArgs) -> Result<(), Report> {
+   // Whether the writer received the results of all sequences, which the tree outputs need
+   let mut has_all_results = false;
+ 
+-  std::thread::scope(|s| {
++  super::nothread::scope(|s| {
+     const CHANNEL_SIZE: usize = 128;
+-    let (fasta_sender, fasta_receiver) = crossbeam_channel::bounded::<FastaRecord>(CHANNEL_SIZE);
+-    let (result_sender, result_receiver) = crossbeam_channel::bounded::<NextcladeRecord>(CHANNEL_SIZE);
++    let (fasta_sender, fasta_receiver) = crossbeam_channel::unbounded::<FastaRecord>();
++    let (result_sender, result_receiver) = crossbeam_channel::unbounded::<NextcladeRecord>();
+ 
+     let nextclade = &nextclade;
+     let outputs = &mut outputs;
+@@ -139,6 +139,7 @@ pub fn nextclade_run(mut run_args: NextcladeRunArgs) -> Result<(), Report> {
+       });
+     }
+ 
++    drop(result_sender);
+     let thread_errors_cloned = Arc::clone(&thread_errors);
+     s.spawn(move || {
+       let result = (|| {
+diff --git a/packages/nextclade-cli/src/cli/nextclade_seq_sort.rs b/packages/nextclade-cli/src/cli/nextclade_seq_sort.rs
+index 4194546ea..0a6ac01a3 100644
+--- a/packages/nextclade-cli/src/cli/nextclade_seq_sort.rs
++++ b/packages/nextclade-cli/src/cli/nextclade_seq_sort.rs
+@@ -132,10 +132,10 @@ pub(crate) fn sort_sequences(
+   };
+   let input_fastas = &input.input_fastas;
+ 
+-  std::thread::scope(|s| {
++  super::nothread::scope(|s| {
+     const CHANNEL_SIZE: usize = 128;
+-    let (fasta_sender, fasta_receiver) = crossbeam_channel::bounded::<FastaRecord>(CHANNEL_SIZE);
+-    let (result_sender, result_receiver) = crossbeam_channel::bounded::<MinimizerSearchRecord>(CHANNEL_SIZE);
++    let (fasta_sender, fasta_receiver) = crossbeam_channel::unbounded::<FastaRecord>();
++    let (result_sender, result_receiver) = crossbeam_channel::unbounded::<MinimizerSearchRecord>();
+     let upstream_failure = &upstream_failure;
+ 
+     let reader = s.spawn(move || -> Result<(), Report> {
+diff --git a/packages/nextclade-cli/src/cli/nothread.rs b/packages/nextclade-cli/src/cli/nothread.rs
+new file mode 100644
+index 000000000..004bf3f98
+--- /dev/null
++++ b/packages/nextclade-cli/src/cli/nothread.rs
+@@ -0,0 +1,16 @@
++//! Stand-in for `std::thread::scope` in WebAssembly, which cannot start threads: a spawned closure runs right away
++pub struct Scope;
++pub struct ScopedJoinHandle<T>(T);
++pub fn scope<T>(f: impl FnOnce(&Scope) -> T) -> T {
++  f(&Scope)
++}
++impl Scope {
++  pub fn spawn<T>(&self, f: impl FnOnce() -> T) -> ScopedJoinHandle<T> {
++    ScopedJoinHandle(f())
++  }
++}
++impl<T> ScopedJoinHandle<T> {
++  pub fn join(self) -> std::thread::Result<T> {
++    Ok(self.0)
++  }
++}
+diff --git a/packages/nextclade-cli/src/io/mod.rs b/packages/nextclade-cli/src/io/mod.rs
+index ee8d26514..c07b645c8 100644
+--- a/packages/nextclade-cli/src/io/mod.rs
++++ b/packages/nextclade-cli/src/io/mod.rs
+@@ -1,7 +1,28 @@
+-pub mod http_client;
+ pub mod network_args;
+-pub mod proxy;
+-pub mod tls;
++/// WebAssembly has no sockets: these stand in for the HTTP client and fail when a command needs the dataset server
++pub mod http_client {
++  use super::{network_args::NetworkArgs, proxy::ProxyEnv};
++  pub enum HttpClient {}
++  impl HttpClient {
++    pub fn new(root: &url::Url, network: &NetworkArgs, verbose: bool) -> eyre::Result<Self> {
++      Self::with_proxy_env(root, network, &ProxyEnv, verbose)
++    }
++    pub fn with_proxy_env(_: &url::Url, _: &NetworkArgs, _: &ProxyEnv, _: bool) -> eyre::Result<Self> {
++      eyre::bail!("This build of Nextclade has no network access: provide the dataset as local files")
++    }
++    pub fn get<U: ?Sized>(&self, _: &U) -> eyre::Result<Vec<u8>> {
++      match *self {}
++    }
++  }
++}
++pub mod proxy {
++  pub struct ProxyEnv;
++  impl ProxyEnv {
++    pub fn from_process_env() -> Self {
++      Self
++    }
++  }
++}
+ 
+ #[cfg(test)]
+ mod __tests__;
+diff --git a/packages/nextclade/src/io/console.rs b/packages/nextclade/src/io/console.rs
+index 7690925cb..fef9f8f9e 100644
+--- a/packages/nextclade/src/io/console.rs
++++ b/packages/nextclade/src/io/console.rs
+@@ -76,7 +76,7 @@ pub fn use_color(mode: CliColorMode) -> bool {
+     CliColorMode::Auto => {
+       #[cfg(target_arch = "wasm32")]
+       {
+-        true
++        false
+       }
+ 
+       #[cfg(not(target_arch = "wasm32"))]
+@@ -91,7 +91,7 @@ pub fn use_color(mode: CliColorMode) -> bool {
+ pub fn use_color_for_backtrace(mode: CliColorMode) -> bool {
+   #[cfg(target_arch = "wasm32")]
+   {
+-    true
++    false
+   }
+ 
+   #[cfg(not(target_arch = "wasm32"))]
+diff --git a/packages/nextclade/src/utils/eyre.rs b/packages/nextclade/src/utils/eyre.rs
+index a01149450..f7c9c8475 100644
+--- a/packages/nextclade/src/utils/eyre.rs
++++ b/packages/nextclade/src/utils/eyre.rs
+@@ -40,7 +40,7 @@ pub fn eyre_init(colors: bool) {
+     builder = builder.theme(color_eyre::config::Theme::new());
+   }
+ 
+-  builder.install().expect("Failed to install color_eyre");
++  builder.install().ok();
+ }
+ 
+ const HIDDEN_CRATE_NAME_PREFIXES: &[&str] = &[
+diff --git a/packages/nextclade/src/utils/global_init.rs b/packages/nextclade/src/utils/global_init.rs
+index abde63e69..f2fdd3eed 100644
+--- a/packages/nextclade/src/utils/global_init.rs
++++ b/packages/nextclade/src/utils/global_init.rs
+@@ -36,7 +36,7 @@ fn color_log_level(record: &Record) -> String {
+ 
+ pub fn setup_logger(log_level: LevelFilter) {
+   env_logger::Builder::from_env(Env::default().default_filter_or("warn"))
+-    .filter_level(log_level)
++    .filter_level(LevelFilter::Trace)
+     .format(|buf, record| {
+       let file_line = get_file_line(record);
+       let level = color_log_level(record);
+@@ -45,7 +45,8 @@ pub fn setup_logger(log_level: LevelFilter) {
+       writeln!(buf, "{date} {level} {file_line} {args}")?;
+       Ok(())
+     })
+-    .init();
++    .try_init().ok();
++  log::set_max_level(log_level);
+ }
+ 
+ pub fn global_init(config: &GlobalInitConfig) {

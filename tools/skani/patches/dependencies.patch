@@ -1,0 +1,21 @@
+--- a/needletail-0.5.1/Cargo.toml
++++ b/needletail-0.5.1/Cargo.toml
+@@ -43,7 +43,6 @@
+ 
+ [lib]
+ crate-type = [
+-    "cdylib",
+     "rlib",
+ ]
+ bench = false
+--- a/thread-id-3.3.0/src/lib.rs
++++ b/thread-id-3.3.0/src/lib.rs
+@@ -40,7 +40,7 @@
+ /// different number.
+ #[inline]
+ pub fn get() -> usize {
+-    get_internal()
++    0
+ }
+ 
+ #[cfg(unix)]

@@ -319,6 +319,56 @@ expect tools/blast/wasi/examples/release/29.2.0.sh \
 	$'whale_myoglobin_dna\tMYG_ESCGI\t100.000\t60\t0\t0\t1\t180\t1\t60\t9.39e-43\t124' \
 	$'read\trandom_dna\t98.571\t70\t7.37e-34'
 
+expect tools/bedder/wasi/examples/v0.2.1.sh \
+	$'chr1\t100\t200\tgeneA\t10\t+\tchr1\t80\t120\nchr1\t100\t200\tgeneA\t10\t+\tchr1\t150\t180\nchr1\t100\t200\tgeneA\t10\t+\tchr1\t190\t320\nchr1\t300\t400\tgeneB\t20\t-\tchr1\t190\t320\nchr2\t50\t150\tgeneD\t40\t+\tchr2\t140\t160' \
+	$'##INFO=<ID=count,Number=1,Type=Integer,Description="Count">\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\nchr1\t110\tv1\tA\tG\t50\tPASS\tDP=12;count=1\nchr1\t350\tv3\tG\tGTT\t60\tPASS\tDP=20;count=1\nchr1\t650\tv4\tTAC\tT\t30\tPASS\tDP=15;count=1\nchr2\t100\tv5\tA\tC\t70\tPASS\tDP=30;count=1' \
+	$'chr1\t100\t200\tgeneA\t10\t+\tchr1\t80\t120\t0\nchr1\t300\t400\tgeneB\t20\t-\tchr1\t190\t320\t0\nchr1\t600\t700\tgeneC\t30\t+\tchr1\t450\t500\t100\nchr2\t50\t150\tgeneD\t40\t+\tchr2\t140\t160\t0\nchr2\t500\t650\tgeneE\t50\t-\tchr2\t700\t750\t50' \
+	$'chr1\t100\t200\tgeneA\t10\t+\t15\t3\nchr1\t300\t400\tgeneB\t20\t-\t3\t1\nchr1\t600\t700\tgeneC\t30\t+\t.\t0\nchr2\t50\t150\tgeneD\t40\t+\t6\t1\nchr2\t500\t650\tgeneE\t50\t-\t.\t0'
+
+expect tools/coverm/wasi/examples/v0.8.0.sh \
+	$'genome2\t53.167923\t1.4117647\t0.669\ngenome3\t0\t0\t0\ngenome4\t0\t0\t0\ngenome5\t46.832077\t1.2435294\t0.849' \
+	$'genome2~seq1\t1.4117647\t669\t12' \
+	$'genome5~seq2\t1.2435294\t849\t12'
+
+expect tools/finch/wasi/examples/v0.6.3.sh \
+	'{"containment":0.8307692307692308,"jaccard":0.6952789699570815,"mashDistance":0.009435345195656784,"commonHashes":162,"totalHashes":233,"query":"ref.fa","reference":"variant.fa"}' \
+	'{"containment":0.0,"jaccard":0.0,"mashDistance":1.0,"commonHashes":0,"totalHashes":375,"query":"ref.fa","reference":"other.fa"}' \
+	$'ref.fa (from 1000bp)\n  Estimated # of Unique Kmers: 1103\n  Estimated Average Depth: 1x\n  Estimated % GC: 49.97619%' \
+	$'other.fa (from 1000bp)\n  Estimated # of Unique Kmers: 955\n  Estimated Average Depth: 1x\n  Estimated % GC: 50.095238%'
+
+expect tools/fq/wasi/examples/v0.12.0.sh \
+	"r1.fq:6:8: [S002] AlphabetValidator: invalid sequence character: 'X'" \
+	"r1.fq:10:1: [S005] ConsistentSeqQualValidator: sequence-quality scores lengths mismatch: expected 10, got 5" \
+	"r1.fq:13:1: [P001] NamesValidator: names mismatch: expected '@read5', got '@read4'" \
+	"read 4 * 2 records" \
+	"sampled 3/100 (3.0%) records" \
+	$'@fqlib8:39:EIMYCKH:1:43:1191:4389/1\nATCACTCCCTTACCTGAGGGTTTGCTGCCCGCTTGCAACACCCCCGTTGTATTCTTCCTGATGCGTATTTGGTAACTACGGGCCCCAAAATTAATAATGAC\n+\n9681733592965859:07678246736386821276>2-237761627497513395223626.428915565466668376;96855444695467895\n@fqlib8:39:EIMYCKH:5:47:1123:5021/1\nCCCATAGCTAACTTAACCTCAGGTTGCACTAAACTACACCATCGGAGGTGACGACAAAGGCGAAAGGAGTCAGTCGTCACGAACGACGATCTTTCAGGGTG\n+\n73585;697/7941573985887273551628845827763680:392558338962016366468646:3-63413;773378658883447386915;2\n@fqlib8:39:EIMYCKH:1:17:295:8386/1\nTTGTCTGATGGGTGATGAGATTGGATAATCATCCCGGGCCTGATCTCGGGCGCGGATATTGCCAATTGGGAATCCCGAAACCTGGCCCGGTTTATTATAAG\n+\n4554359:3::28721755562:65684384355276426173784<771538=396271557796:8<584552547595468?/939757995644615\n@fqlib8:39:EIMYCKH:1:43:1191:4389/2\nAGCGCAATAGGTCGTACGCTGGGCGTCCGATAGTATGACTGACTGAATAGGTGCGTGTAGCTTAGGGAGACGTACTGCCCAGAAGTACACGTGGGAGGACA\n+\n6/58536517642<55844259/262470053851:33946.447;356635187638664888438847688124:767644148299492394577139\n@fqlib8:39:EIMYCKH:5:47:1123:5021/2\nCCACCAGTAATTTCTCCAAGACCCTTCAACTACCTTAACAGAAGGGCTCGAGGTCGAAAACTAAGCCATGAGTCGCTCGCTTTGGCAATAATAACGGGCCT\n+\n9778985437585350271257367625772673454657474:6275834;56796669456837648>65:3227;22597446563046674763638\n@fqlib8:39:EIMYCKH:1:17:295:8386/2\nAAACACTTGTTGCGAGAAGCAAGGTATGAAGGACTGCACTAACCAACATTGCTACTTAGTATAATCTAACTTACGCGCGTGGCTGTTGGAGACCTTGGGGC\n+\n58:75466.3268745668853/:5776306729686826:363472554684312886866656592459848474447375649464547595427374'
+
+expect tools/modkit/wasi/examples/v0.6.4.sh \
+	$'chrT\t1\t2\th\t1\t.\t1\t2\t255,0,0\t1\t0.00\t0\t0\t1\t0\t0\t0\t0\nchrT\t1\t2\tm\t1\t.\t1\t2\t255,0,0\t1\t100.00\t1\t0\t0\t0\t0\t0\t0\nchrT\t10\t11\th\t2\t.\t10\t11\t255,0,0\t2\t0.00\t0\t0\t2\t0\t0\t0\t0\nchrT\t10\t11\tm\t2\t.\t10\t11\t255,0,0\t2\t100.00\t2\t0\t0\t0\t0\t0\t0\nchrT\t20\t21\th\t3\t.\t20\t21\t255,0,0\t3\t100.00\t3\t0\t0\t0\t0\t0\t0\nchrT\t20\t21\tm\t3\t.\t20\t21\t255,0,0\t3\t0.00\t0\t0\t3\t0\t0\t0\t0\nchrT\t28\t29\th\t5\t.\t28\t29\t255,0,0\t5\t0.00\t0\t5\t0\t0\t0\t0\t0\nchrT\t28\t29\tm\t5\t.\t28\t29\t255,0,0\t5\t0.00\t0\t5\t0\t0\t0\t0\t0\nchrT\t39\t40\th\t6\t.\t39\t40\t255,0,0\t6\t0.00\t0\t3\t3\t0\t0\t0\t0\nchrT\t39\t40\tm\t6\t.\t39\t40\t255,0,0\t6\t50.00\t3\t3\t0\t0\t0\t0\t0\nchrT\t48\t49\th\t6\t.\t48\t49\t255,0,0\t6\t0.00\t0\t0\t6\t0\t0\t0\t0\nchrT\t48\t49\tm\t6\t.\t48\t49\t255,0,0\t6\t100.00\t6\t0\t0\t0\t0\t0\t0\nchrT\t56\t57\th\t3\t.\t56\t57\t255,0,0\t3\t0.00\t0\t0\t3\t0\t1\t0\t0\nchrT\t56\t57\tm\t3\t.\t56\t57\t255,0,0\t3\t100.00\t3\t0\t0\t0\t1\t0\t0\nchrT\t68\t69\th\t2\t.\t68\t69\t255,0,0\t2\t0.00\t0\t2\t0\t0\t1\t0\t0\nchrT\t68\t69\tm\t2\t.\t68\t69\t255,0,0\t2\t0.00\t0\t2\t0\t0\t1\t0\t0' \
+	" C     -     10          0.35714287  11         0.36666667" \
+	" C     h     3           0.10714286  3          0.1" \
+	" C     m     15          0.53571427  16         0.53333336"
+
+expect tools/nextclade/wasi/examples/3.30.0.sh \
+	$'seqName\tclade\tqc.overallStatus\ttotalSubstitutions\ttotalDeletions\taaSubstitutions\nMN926894|MuVs/Manitoba.CAN/24.17/22[G]|316|G\tG\tgood\t48\t0\tSH:T16I,SH:T28I,SH:I32V,SH:N33T,SH:H34Y,SH:N35K,SH:Y40H,SH:S49F,SH:R50H,SH:G52S,SH:Q55H\nMN926761|MuVs/Ontario.CAN/20.17/2[K]|316|K\tK\tgood\t48\t2\tSH:Q5H,SH:P6H,SH:T16I,SH:Y19H,SH:V26I,SH:L30P,SH:N33T,SH:H34Y,SH:N35K,SH:A37S,SH:R39Q,SH:Y40H,SH:Y44H,SH:F48L,SH:S49F,SH:G52S,SH:Q55H\nOK335144|MuV/Assam/1907/2016[C]|316|C\tC\tgood\t54\t0\tSH:P7L,SH:T16I,SH:V26I,SH:T28V,SH:L30S,SH:N33T,SH:H34Y,SH:N35K,SH:Y40H,SH:A42V,SH:F48L,SH:S49F,SH:G52S,SH:Q55H' \
+	$'>MN926894|MuVs/Manitoba.CAN/24.17/22[G]|316|G\nMPAIQPPLYLTFLLLILLYLIITLYVWIILTVTYKTAVRHAALYQRSFFHWSFDHSL*\n>MN926761|MuVs/Ontario.CAN/20.17/2[K]|316|K\nMPAIHHPLYLTFLLLILLHLIITLYIWTIPTITYKTSVQHAALHQRSLFRWSFDHSL*\n>OK335144|MuV/Assam/1907/2016[C]|316|C\nMPAIQPLLYLTFLLLILLYLIITLYIWVISTITYKTAVRHAVLYQRSLFRWSFDHSL*'
+
+expect tools/salmon/wasi/examples/v2.13.0.sh \
+	"indexed 3 references (k=31, m=19)" \
+	$'Name\tLength\tEffectiveLength\tTPM\tNumReads\ntxA\t1000\t751.176\t600000.000000\t600.000\ntxB\t1000\t751.176\t300000.000000\t300.000\ntxC\t1000\t751.176\t100000.000000\t100.000'
+
+expect tools/skani/wasi/examples/v0.4.0.sh \
+	$'ref.fa\tstrain1.fa\t98.95\t99.38\t99.38\tref\tstrain1\nref.fa\tstrain2.fa\t95.03\t98.69\t98.69\tref\tstrain2' \
+	$'3\nref.fa\nstrain1.fa\t98.95\nstrain2.fa\t95.03\t93.88'
+
+expect tools/trim-galore/wasi/examples/v2.7.0.sh \
+	"Reads with adapters:                      3 (75.0%)" \
+	$'@read2\nTTGACCGTAGGCTAACGGATCCGATGCTAGCAAGTCGATCGTTAGC\n+' \
+	$'@read3\nGGCATCGATCGTACGTAGCTAGCTAGCATCGATCGACTG\n+' \
+	"Pairs removed:                            1 (33.3%)" \
+	$'@pair1\nTGCAAGCTAGCTACGTACGT\n+\nIIIIIIIIIIIIIIIIIIII\n@pair3'
+
 # Should fail if we add an example but don't test it
 for example in $(find tools/*/wasi/examples -name '*.sh'); do
 	if [[ " $TESTED " != *" $example "* ]]; then

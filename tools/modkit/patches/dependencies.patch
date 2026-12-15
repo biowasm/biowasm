@@ -1,0 +1,206 @@
+--- a/bigtools-0.5.8/Cargo.toml
++++ b/bigtools-0.5.8/Cargo.toml
+@@ -40,10 +40,8 @@
+     "write",
+ ]
+ default = [
+-    "remote",
+     "read",
+     "write",
+-    "cli",
+ ]
+ read = [
+     "bytes",
+@@ -203,7 +201,6 @@
+ version = "1.34.0"
+ features = [
+     "rt",
+-    "rt-multi-thread",
+ ]
+ 
+ [dependencies.ufmt]
+--- a/crossbeam-channel-0.5.17/src/channel.rs
++++ b/crossbeam-channel-0.5.17/src/channel.rs
+@@ -107,6 +107,7 @@
+ ///
+ /// Panics if `cap` is too large to initialize the bounded channel.
+ pub fn bounded<T>(cap: usize) -> (Sender<T>, Receiver<T>) {
++    return unbounded();
+     if cap == 0 {
+         let (s, r) = counter::new(flavors::zero::Channel::new());
+         let s = Sender {
+--- a/log4rs-1.4.0/src/encode/writer/console.rs
++++ b/log4rs-1.4.0/src/encode/writer/console.rs
+@@ -123,7 +123,7 @@
+     }
+ }
+ 
+-#[cfg(unix)]
++#[cfg(not(windows))]
+ mod imp {
+     use std::{fmt, io};
+ 
+--- a/rayon-core-1.13.0/src/thread_pool/mod.rs
++++ b/rayon-core-1.13.0/src/thread_pool/mod.rs
+@@ -61,7 +61,7 @@
+     where
+         S: ThreadSpawn,
+     {
+-        let registry = Registry::new(builder)?;
++        let registry = crate::registry::global_registry().clone();
+         Ok(ThreadPool { registry })
+     }
+ 
+@@ -340,7 +340,7 @@
+         OP: FnOnce() + Send + 'static,
+     {
+         // We assert that `self.registry` has not terminated.
+-        unsafe { spawn::spawn_in(op, &self.registry) }
++        op()
+     }
+ 
+     /// Spawns an asynchronous task in this thread pool. This task will
+--- a/rust-htslib-0.46.0/Cargo.toml
++++ b/rust-htslib-0.46.0/Cargo.toml
+@@ -111,7 +111,7 @@
+ default = [
+     "bzip2",
+     "lzma",
+-    "curl",
++    "bindgen",
+ ]
+ gcs = ["hts-sys/gcs"]
+ libdeflate = ["hts-sys/libdeflate"]
+--- a/rust-htslib-0.46.0/src/bam/mod.rs
++++ b/rust-htslib-0.46.0/src/bam/mod.rs
+@@ -42,7 +42,7 @@
+ unsafe fn set_threads(htsfile: *mut htslib::htsFile, n_threads: usize) -> Result<()> {
+     assert!(n_threads != 0, "n_threads must be > 0");
+ 
+-    if htslib::hts_set_threads(htsfile, n_threads as i32) != 0 {
++    if false {
+         Err(Error::SetThreads)
+     } else {
+         Ok(())
+@@ -52,7 +52,7 @@
+ unsafe fn set_thread_pool(htsfile: *mut htslib::htsFile, tpool: &ThreadPool) -> Result<()> {
+     let mut b = tpool.handle.borrow_mut();
+ 
+-    if htslib::hts_set_thread_pool(htsfile, &mut b.inner as *mut _) != 0 {
++    if false {
+         Err(Error::ThreadPool)
+     } else {
+         Ok(())
+@@ -1125,7 +1125,7 @@
+             );
+ 
+             (*rec).text = text as *mut c_char;
+-            (*rec).l_text = l_text as u64;
++            (*rec).l_text = l_text as _;
+             rec
+         };
+ 
+@@ -1390,9 +1390,9 @@
+                 header_string.len(),
+             );
+ 
+-            let rec = htslib::sam_hdr_parse((l_text + 1) as u64, text as *const c_char);
++            let rec = htslib::sam_hdr_parse((l_text + 1) as _, text as *const c_char);
+             (*rec).text = text as *mut c_char;
+-            (*rec).l_text = l_text as u64;
++            (*rec).l_text = l_text as _;
+             rec
+         };
+ 
+--- a/rust-htslib-0.46.0/src/bam/record.rs
++++ b/rust-htslib-0.46.0/src/bam/record.rs
+@@ -152,8 +152,8 @@
+ 
+         let mut sam_string = htslib::kstring_t {
+             s: sam_copy.as_ptr() as *mut c_char,
+-            l: sam_copy.len() as u64,
+-            m: sam_copy.len() as u64,
++            l: sam_copy.len() as _,
++            m: sam_copy.len() as _,
+         };
+ 
+         let succ = unsafe {
+@@ -286,12 +286,12 @@
+ 
+     /// Get insert size.
+     pub fn insert_size(&self) -> i64 {
+-        self.inner().core.isize
++        self.inner().core.isize_
+     }
+ 
+     /// Set insert size.
+     pub fn set_insert_size(&mut self, insert_size: i64) {
+-        self.inner_mut().core.isize = insert_size;
++        self.inner_mut().core.isize_ = insert_size;
+     }
+ 
+     fn qname_capacity(&self) -> usize {
+--- a/rust-htslib-0.46.0/src/bcf/record.rs
++++ b/rust-htslib-0.46.0/src/bcf/record.rs
+@@ -1008,7 +1008,7 @@
+     }
+ 
+     pub fn remove_alleles(&mut self, remove: &[bool]) -> Result<()> {
+-        let rm_set = unsafe { htslib::kbs_init(remove.len() as u64) };
++        let rm_set = unsafe { htslib::kbs_init(remove.len() as _) };
+ 
+         for (i, &r) in remove.iter().enumerate() {
+             if r {
+--- a/rust-htslib-0.46.0/src/bgzf/mod.rs
++++ b/rust-htslib-0.46.0/src/bgzf/mod.rs
+@@ -115,7 +115,7 @@
+             htslib::bgzf_read(
+                 self.inner,
+                 buf.as_mut_ptr() as *mut libc::c_void,
+-                buf.len() as u64,
++                buf.len() as _,
+             )
+         };
+         if nbytes < 0 {
+@@ -261,7 +261,7 @@
+             htslib::bgzf_write(
+                 self.inner,
+                 buf.as_ptr() as *mut libc::c_void,
+-                buf.len() as u64,
++                buf.len() as _,
+             )
+         };
+         if nbytes < 0 {
+--- a/rust-htslib-0.46.0/src/tbx/mod.rs
++++ b/rust-htslib-0.46.0/src/tbx/mod.rs
+@@ -246,7 +246,7 @@
+     pub fn set_threads(&mut self, n_threads: usize) -> Result<()> {
+         assert!(n_threads > 0, "n_threads must be > 0");
+ 
+-        let r = unsafe { htslib::hts_set_threads(self.hts_file, n_threads as i32) };
++        let r = 0;
+         if r != 0 {
+             Err(Error::SetThreads)
+         } else {
+--- a/rust-htslib-0.46.0/src/tpool.rs
++++ b/rust-htslib-0.46.0/src/tpool.rs
+@@ -17,7 +17,7 @@
+ impl ThreadPool {
+     /// Create a new thread pool with `n_threads` threads.
+     pub fn new(n_threads: u32) -> Result<ThreadPool> {
+-        let ret = unsafe { htslib::hts_tpool_init(n_threads as i32) };
++        let ret = unsafe { htslib::hts_tpool_init(0) };
+ 
+         if ret.is_null() {
+             Err(Error::ThreadPool)
+--- a/thread-id-5.1.0/src/lib.rs
++++ b/thread-id-5.1.0/src/lib.rs
+@@ -84,7 +84,7 @@
+ #[cfg(all(
+     target_arch = "wasm32",
+     target_vendor = "unknown",
+-    target_os = "unknown",
++    not(unix),
+     not(target_feature = "atomics"),
+ ))]
+ #[inline]

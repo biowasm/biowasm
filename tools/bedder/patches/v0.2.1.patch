@@ -1,0 +1,93 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index aa068b9..92a4148 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -33,7 +33,7 @@ linear-map = "1.2.0"
+ hashbrown = "0.16.0"
+ mimalloc = {version ="0.1.39", optional = true }
+ #rust-htslib = { version = "0.49.0", features = ["libdeflate", "static"]}
+-rust-htslib = { git = "https://github.com/brentp/rust-htslib.git", rev = "645bb6f", features=["libdeflate", "static", "bzip2", "lzma", "curl"], default-features=false }
++rust-htslib = { git = "https://github.com/brentp/rust-htslib.git", rev = "645bb6f", features=["static"], default-features=false }
+ hts-sys = { git = "https://github.com/brentp/hts-sys", rev = "85686a5", default-features = false }
+ tempfile = "^3.14.0"
+ simplebed = { git = "https://github.com/brentp/simplebed-rs.git", version = "0.1.8" }
+@@ -44,7 +44,6 @@ pyo3-ffi = "0.29.0"
+ #mlua = {version = "0.10.3", features=["luau", "send"]}
+ parking_lot = {version="0.12.3"}
+ libc = "0.2"
+-curl-sys = { version = "0.4.83", default-features = false, features = ["rustls", "static-curl"] }
+ 
+ 
+ [features]
+diff --git a/src/cli/map.rs b/src/cli/map.rs
+index 4780c55..5357efc 100644
+--- a/src/cli/map.rs
++++ b/src/cli/map.rs
+@@ -699,6 +699,7 @@ pub fn map_command(args: MapCmdArgs) -> Result<(), Box<dyn std::error::Error>> {
+     };
+ 
+     if has_python_specs {
++        return Err("py: operations need Python, which the WebAssembly build of bedder does not include".into());
+         Python::initialize();
+         Python::attach(|py| -> Result<(), Box<dyn std::error::Error>> {
+             // Compile Python callables once and reuse per row to avoid per-record Python lookup cost.
+diff --git a/src/cli/shared.rs b/src/cli/shared.rs
+index 20889ee..19061c8 100644
+--- a/src/cli/shared.rs
++++ b/src/cli/shared.rs
+@@ -261,11 +261,10 @@ pub fn process_bedder(
+ 
+     // Plain interval operations do not need an interpreter. Keep Python setup
+     // for columns, filters, or user files, including files with side effects.
+-    if common_args.columns.is_empty()
+-        && common_args.filter.is_none()
++    if common_args.filter.is_none()
+         && common_args.python_file.is_none()
+     {
+-        let columns: &[Column<'_>] = &[];
++        let columns: &[Column<'_>] = &common_args.columns.iter().map(|c| Column::try_from((c.as_str(), &Default::default()))).collect::<Result<Vec<_>, _>>()?;
+         let mut output = Writer::init(
+             common_args.output_path.to_str().unwrap(),
+             Some(output_format),
+@@ -280,6 +279,7 @@ pub fn process_bedder(
+         return Ok(());
+     }
+ 
++    return Err("--filter and --python need Python, which the WebAssembly build of bedder does not include".into());
+     Python::initialize();
+     Python::attach(|py| -> Result<(), Box<dyn std::error::Error>> {
+         if let Some(python_file) = &common_args.python_file {
+diff --git a/src/main.rs b/src/main.rs
+index 76088c3..1e739a4 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -30,7 +30,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
+     if env::var("RUST_LOG").is_err() {
+         env::set_var("RUST_LOG", "bedder=warn");
+     }
+-    env_logger::init();
++    let _ = env_logger::try_init();
+     log::trace!("starting up");
+ 
+     let cli = Cli::parse();
+diff --git a/src/writer.rs b/src/writer.rs
+index 67be47e..564c930 100644
+--- a/src/writer.rs
++++ b/src/writer.rs
+@@ -199,7 +199,6 @@ impl Writer {
+             Some(f) => f,
+             None => unimplemented!("format must be specified"),
+         };
+-        let path = if path == "-" { "/dev/stdout" } else { path };
+ 
+         // Use default compression if not specified
+         let compression = compression.unwrap_or(Compression::None);
+@@ -256,7 +255,7 @@ impl Writer {
+                 unimplemented!("BAM writing not yet implemented");
+             }
+             Format::Bed => {
+-                let bed_writer = simplebed::BedWriter::new(path)
++                let bed_writer = if path == "-" { simplebed::BedWriter::from_writer(Box::new(std::io::BufWriter::new(std::io::stdout()))) } else { simplebed::BedWriter::new(path) }
+                     .map_err(|e| FormatConversionError::HtslibError(e.to_string()))?;
+                 GenomicWriter::Bed(bed_writer)
+             }

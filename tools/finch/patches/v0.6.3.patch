@@ -1,0 +1,62 @@
+diff --git a/lib/Cargo.toml b/lib/Cargo.toml
+index 1379b8e..2216c2f 100644
+--- a/lib/Cargo.toml
++++ b/lib/Cargo.toml
+@@ -13,7 +13,6 @@ edition = "2021"
+ [dependencies]
+ bincode = "1.2.0"
+ capnp = "0.14"
+-memmap = "0.7.0"
+ murmurhash3 = "0.0.5"
+ needletail = "0.7"
+ numpy = { version = "0.29", optional = true }
+@@ -32,5 +31,5 @@ default = []
+ python = ["pyo3", "pyo3/extension-module", "numpy"]
+ 
+ [lib]
+-crate-type=["cdylib", "rlib"]
++crate-type=["rlib"]
+ name = "finch"
+diff --git a/lib/src/lib.rs b/lib/src/lib.rs
+index 7fb9c00..ecab699 100644
+--- a/lib/src/lib.rs
++++ b/lib/src/lib.rs
+@@ -2,7 +2,6 @@ use std::fs::File;
+ use std::io::{stdin, BufReader, Read};
+ use std::path::Path;
+ 
+-use memmap::MmapOptions;
+ use needletail::parse_fastx_reader;
+ use needletail::parser::Format;
+ use rayon::prelude::*;
+@@ -32,7 +31,7 @@ pub fn sketch_files(
+     filters: &FilterParams,
+ ) -> FinchResult<Vec<Sketch>> {
+     let sketches: FinchResult<Vec<Sketch>> = filenames
+-        .par_iter()
++        .iter()
+         .map(|filename| {
+             // open the file with a special case to handle stdin
+             let reader: Box<dyn Read + Send> = if filename == &"-" {
+@@ -107,7 +106,7 @@ pub fn open_sketch_file<P: AsRef<Path>>(path: P) -> FinchResult<Vec<Sketch>> {
+         let mut buf_reader = BufReader::new(file);
+         read_finch_file(&mut buf_reader)
+     } else if filename.ends_with(FINCH_EXT) || filename.ends_with(".json") {
+-        let mapped = unsafe { MmapOptions::new().map(&file)? };
++        let mapped = std::fs::read(p)?;
+         let multisketch: MultiSketch =
+             serde_json::from_slice(&mapped).map_err(|_| format_err!("Error parsing {:?}", &p))?;
+         multisketch.to_sketches()
+diff --git a/lib/src/statistics.rs b/lib/src/statistics.rs
+index ff91b91..ec0615d 100644
+--- a/lib/src/statistics.rs
++++ b/lib/src/statistics.rs
+@@ -17,7 +17,7 @@ pub fn cardinality(sketch: &[KmerCount]) -> Result<u64, &'static str> {
+         return Ok(0u64);
+     }
+     Ok(
+-        ((sketch.len() - 1) as f32 / (sketch.last().unwrap().hash as f32 / usize::MAX as f32))
++        ((sketch.len() - 1) as f32 / (sketch.last().unwrap().hash as f32 / u64::MAX as f32))
+             as u64,
+     )
+ }

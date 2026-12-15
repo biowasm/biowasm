@@ -1,0 +1,75 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["trim-galore/trim_galore/2.7.0"]);
+
+// read1 and read2 run into the Illumina adapter, read3 ends in low-quality (#) bases, read4 is clean
+await CLI.mount({
+	name: "reads.fq",
+	data: `@read1
+ACGTTGCATGCCAGTACGATCGATCGGCTAGCTAGGCTAACGTAGCTAGCATCGAGATCGGAAGAGCACA
++
+IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII
+@read2
+TTGACCGTAGGCTAACGGATCCGATGCTAGCAAGTCGATCGTTAGCAGATCGGAAGAGCACACGTCTGAA
++
+IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII
+@read3
+GGCATCGATCGTACGTAGCTAGCTAGCATCGATCGACTGACGTACGATCGATCGA
++
+IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII###############
+@read4
+CATGCATCGTAGCTAGCTGATCGATCGTACGTAGCTGACTGACTGACGTAGCTAGCTAGCTAGCATG
++
+IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII
+`
+});
+
+// Auto-detect the adapter, then trim adapters and low-quality 3' ends
+const log = await CLI.exec("trim_galore reads.fq");
+document.getElementById("log").textContent = log;
+document.getElementById("output").textContent = await CLI.cat("reads_trimmed.fq");
+
+// pair2 has a 9bp insert: both mates end up shorter than 20bp, so the pair is dropped from both files
+await CLI.mount([{
+	name: "r_1.fq",
+	data: `@pair1
+ACGTACGTAGCTAGCTTGCAAGATCGGAAGAGCACACGTCTGAACTCCA
++
+IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII
+@pair2
+GACTTCAGTAGATCGGAAGAGCACACGTCTGAACTCCAGTCACGAT
++
+IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII
+@pair3
+TTAGCCGATCGATGCATGCTAGCTAGGATCCGATCGTAGCTAGCATGCT
++
+IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII
+`
+}, {
+	name: "r_2.fq",
+	data: `@pair1
+TGCAAGCTAGCTACGTACGTAGATCGGAAGAGCGTCGTGTAGGGAAAGA
++
+IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII
+@pair2
+ACTGAAGTCAGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATC
++
+IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII
+@pair3
+GGATCCAAGTCGATCGTACGATGCATGCTAGCTAGTCGATCGATCGAAC
++
+IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII
+`
+}]);
+await CLI.exec("trim_galore --paired r_1.fq r_2.fq");
+document.getElementById("paired").textContent = await CLI.cat("r_1_val_1.fq") + await CLI.cat("r_2_val_2.fq");
+</script>
+
+<h4>Output of <code>trim_galore reads.fq</code>:</h4>
+<pre id="log">Loading...</pre>
+
+<h4>Trimmed reads (<code>reads_trimmed.fq</code>):</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Paired-end: <code>r_1_val_1.fq</code>, then <code>r_2_val_2.fq</code>:</h4>
+<pre id="paired">Loading...</pre>
