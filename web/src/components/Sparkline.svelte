@@ -4,13 +4,15 @@ export let values = [];
 export let width = 100;
 export let height = 24;
 
-$: max = Math.max(1, ...values);
-$: points = values.map((v, i) => [i / Math.max(1, values.length - 1) * width, height - 1 - v / max * (height - 2)]);
+// A single value is drawn as a flat line
+$: padded = values.length == 1 ? [values[0], values[0]] : values;
+$: max = Math.max(1, ...padded);
+$: points = padded.map((v, i) => [i / (padded.length - 1) * width, height - 1 - v / max * (height - 2)]);
 $: line = points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 $: area = `0,${height} ${line} ${width},${height}`;
 </script>
 
-{#if values.length > 1}
+{#if values.length > 0}
 	<svg {width} {height} viewBox="0 0 {width} {height}" preserveAspectRatio="none" aria-hidden="true">
 		<polygon points={area} class="area" />
 		<polyline points={line} class="line" vector-effect="non-scaling-stroke" />

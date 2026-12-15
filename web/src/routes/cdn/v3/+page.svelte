@@ -223,8 +223,12 @@ function sortBy(col) {
 							<div class="d-flex align-items-center justify-content-between gap-2">
 								{getNbDownloads(t).toLocaleString()}
 								{#if data.weekly?.[t.name]}
-									<span class="d-none d-md-block" title="Weekly downloads over the last 2 months">
+									<span class="d-none d-md-block" title={data.weekly[t.name].length > 1 ? `Weekly downloads over the last ${data.weekly[t.name].length} weeks` : "Downloads last week"}>
 										<Sparkline values={data.weekly[t.name]} width={80} />
+									</span>
+								{:else}
+									<span class="d-none d-md-block text-center" style="width: 80px">
+										<span class="badge rounded-pill bg-primary-subtle text-primary" title="No downloads yet">New</span>
 									</span>
 								{/if}
 							</div>

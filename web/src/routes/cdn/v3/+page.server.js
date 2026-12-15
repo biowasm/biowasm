@@ -8,7 +8,12 @@ export async function load({ platform }) {
 	const weekly = {};
 	for(const tool in summary) {
 		downloads[tool] = summary[tool].total;
-		weekly[tool] = summary[tool].weekly.slice(-10);
+		const first = summary[tool].weekly.findIndex(count => count > 0);
+		if(first !== -1)
+			weekly[tool] = summary[tool].weekly.slice(Math.max(first, summary[tool].weekly.length - 10));
+		// No complete week yet: all its downloads are from this week
+		else if(summary[tool].total > 0)
+			weekly[tool] = [summary[tool].total];
 	}
 
 	return { downloads, weekly };
