@@ -1,0 +1,46 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["vcftools/0.1.17"], { printInterleaved: false });
+
+await CLI.mount({
+	name: "samples.vcf",
+	data: `##fileformat=VCFv4.2
+##contig=<ID=chr1,length=1000>
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Total depth">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	sample1	sample2	sample3	sample4
+chr1	100	rs1	A	G	50	PASS	DP=80	GT:DP	0/1:20	0/0:22	1/1:18	0/1:20
+chr1	200	rs2	C	T	12	PASS	DP=31	GT:DP	0/0:8	0/0:9	0/1:7	0/0:7
+chr1	300	rs3	G	A	99	PASS	DP=95	GT:DP	1/1:25	0/1:24	1/1:22	0/1:24
+chr1	400	rs4	T	TA	60	PASS	DP=70	GT:DP	0/1:17	0/1:19	0/0:16	./.:18
+chr1	500	rs5	G	C	45	PASS	DP=64	GT:DP	0/0:15	1/1:17	0/1:16	0/0:16
+`
+});
+
+// Allele frequencies at each site
+const freq = await CLI.exec("vcftools --vcf samples.vcf --freq --stdout");
+document.getElementById("freq").textContent = freq.stdout;
+
+// Keep SNPs with a quality of at least 30 and a minor allele frequency of at least 0.25
+const filtered = await CLI.exec("vcftools --vcf samples.vcf --remove-indels --minQ 30 --maf 0.25 --recode --recode-INFO-all --stdout");
+document.getElementById("filtered").textContent = filtered.stdout;
+// With --stdout, the log goes to out.log
+document.getElementById("log").textContent = await CLI.cat("out.log");
+
+// Heterozygosity of each sample
+const het = await CLI.exec("vcftools --vcf samples.vcf --het --stdout");
+document.getElementById("het").textContent = het.stdout;
+</script>
+
+<h4>Output of <code>vcftools --freq</code>:</h4>
+<pre id="freq">Loading...</pre>
+
+<h4>Output of <code>vcftools --recode</code>:</h4>
+<pre id="filtered">Loading...</pre>
+
+<h4>Log of <code>vcftools --recode</code>:</h4>
+<pre id="log">Loading...</pre>
+
+<h4>Output of <code>vcftools --het</code>:</h4>
+<pre id="het">Loading...</pre>

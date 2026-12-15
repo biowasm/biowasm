@@ -1,0 +1,19 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["miniprot/0.18"], { printInterleaved: false });
+
+// Align the mouse DPP3 protein to the human DPP3 locus and report the gene structure as GFF3
+const gff = await CLI.exec("miniprot --gff /miniprot/DPP3-hs.gen.fa.gz /miniprot/DPP3-mm.pep.fa.gz");
+document.getElementById("gff").textContent = gff.stdout;
+
+// Index the genome first, then align against the index and report PAF
+await CLI.exec("miniprot -d genome.mpi /miniprot/DPP3-hs.gen.fa.gz");
+const paf = await CLI.exec("miniprot genome.mpi /miniprot/DPP3-mm.pep.fa.gz");
+document.getElementById("paf").textContent = paf.stdout;
+</script>
+
+<h4>Output of <code>miniprot --gff</code>:</h4>
+<pre id="gff">Loading...</pre>
+
+<h4>Output of <code>miniprot</code> against the index:</h4>
+<pre id="paf">Loading...</pre>

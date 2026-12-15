@@ -1,0 +1,26 @@
+diff --git a/main.c b/main.c
+index 8893590..4f63d5c 100644
+--- a/main.c
++++ b/main.c
+@@ -612,6 +612,7 @@ int main(int argc, char *argv[]) {
+   if(output_ptr != stdout) fclose(output_ptr);
+   if(start_ptr != stdout) fclose(start_ptr);
+   if(trans_ptr != stdout) fclose(trans_ptr);
++  if(nuc_ptr != stdout) fclose(nuc_ptr); /* biowasm: exit() does not flush it */
+ 
+   /* Remove tmp file */
+   if(piped == 1 && remove(input_copy) != 0) {
+diff --git a/node.h b/node.h
+index 6c722be..9174725 100644
+--- a/node.h
++++ b/node.h
+@@ -23,6 +23,9 @@
+ 
+ #include <stdio.h>
+ #include <math.h>
++/* biowasm: this libc's sprintf empties s first, which breaks sprintf(s, "%s...", s) */
++#include <string.h>
++#define sprintf(s, ...) do { char sprintf_tmp[20000]; snprintf(sprintf_tmp, sizeof sprintf_tmp, __VA_ARGS__); strcpy(s, sprintf_tmp); } while(0)
+ #include "sequence.h"
+ #include "training.h"
+ 

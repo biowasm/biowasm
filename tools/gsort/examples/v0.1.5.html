@@ -1,0 +1,25 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["gsort/0.1.5"], { printInterleaved: false });
+
+// Create a genome file (it sets the order of the chromosomes), and an unsorted BED file and VCF file
+await CLI.mount([
+	{ name: "genome.txt", data: "chr1\t248956422\nchr2\t242193529\nchr10\t133797422\nchrX\t156040895\nchrM\t16569\n" },
+	{ name: "genes.bed", data: "chrX\t1000\t2000\tgeneD\nchr10\t500\t900\tgeneC\nchr2\t300\t400\tgeneB\nchr1\t5000\t6000\tgeneA2\nchrM\t1\t50\tgeneE\nchr1\t100\t200\tgeneA1\n" },
+	{ name: "variants.vcf", data: "##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\nchrM\t152\t.\tT\tC\t.\t.\t.\nchr10\t1000\t.\tA\tG\t.\t.\t.\nchr2\t5000\t.\tG\tGA\t.\t.\t.\nchr2\t300\t.\tC\tT\t.\t.\t.\nchr1\t200\t.\tA\tT\t.\t.\t.\n" }
+]);
+
+// Run "gsort" to sort the BED file by chromosome (in the order of the genome file), then by position
+const output = await CLI.exec("gsort genes.bed genome.txt");
+document.getElementById("output").innerHTML = output.stdout;
+
+// Run "gsort" on the VCF file: the header stays at the top
+const output2 = await CLI.exec("gsort variants.vcf genome.txt");
+document.getElementById("output2").innerHTML = output2.stdout;
+</script>
+
+<h4>Output of <code>gsort genes.bed genome.txt</code>:</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>gsort variants.vcf genome.txt</code>:</h4>
+<pre id="output2">Loading...</pre>

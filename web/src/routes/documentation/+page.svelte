@@ -145,7 +145,7 @@ $: activeHash = $page.url.hash || NAV[0].href;
 	</p>
 
 	<CodeBlock lang="javascript" code={`
-		new Aioli(["samtools/1.10", "seqtk/1.3"]);
+		new Aioli(["samtools/1.25", "seqtk/1.4"]);
 	`} />
 	<p>
 		For tools that include multiple sub-tools, you need to specify which ones you want to load:

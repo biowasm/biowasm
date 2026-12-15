@@ -1,0 +1,13 @@
+diff --git a/basic_fun.h b/basic_fun.h
+index 83e5bf3..4e58754 100644
+--- a/basic_fun.h
++++ b/basic_fun.h
+@@ -20,7 +20,7 @@
+ #include <iomanip>
+ #include <map>
+ 
+-#include "pstream.h" // For reading gzip and bz2 compressed files
++// biowasm: no gunzip to run in WASI, so no pstream.h
+ 
+ using namespace std;
+ 

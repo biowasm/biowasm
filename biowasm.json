@@ -32,6 +32,10 @@
 				{
 					"version": "3.2.4",
 					"branch": "v3.2.4"
+				},
+				{
+					"version": "3.2.5",
+					"branch": "v3.2.5"
 				}
 			]
 		},
@@ -93,7 +97,7 @@
 			"url": "https://github.com/samtools/bcftools.git",
 			"programs": ["bcftools"],
 			"description": "Parse .vcf / .bcf variant calling files",
-			"categories": ["variants", "formats"],
+			"categories": ["variants", "data-wrangling"],
 			"files": ["js", "wasm", "data"],
 			"versions": [
 				{
@@ -119,7 +123,7 @@
 			"programs": ["bedder"],
 			"description": "Intersect and annotate BED/VCF intervals",
 			"language": "rust",
-			"categories": ["formats", "utilities"],
+			"categories": ["data-wrangling"],
 			"versions": [
 				{
 					"version": "0.2.1",
@@ -132,7 +136,7 @@
 			"url": "https://github.com/arq5x/bedtools2.git",
 			"programs": ["bedtools"],
 			"description": "Genome arithmetic on .bed files",
-			"categories": ["formats", "utilities"],
+			"categories": ["data-wrangling"],
 			"files": ["js", "wasm", "data"],
 			"versions": [
 				{
@@ -150,7 +154,7 @@
 			"url": "https://github.com/lh3/bhtsne.git",
 			"programs": ["bhtsne"],
 			"description": "t-SNE dimensionality reduction",
-			"categories": ["utilities"],
+			"categories": ["data-wrangling"],
 			"files": ["js", "wasm", "data"],
 			"versions": [
 				{
@@ -165,11 +169,24 @@
 			"programs": ["bigtools"],
 			"description": "Read and write bigWig and bigBed files",
 			"language": "rust",
-			"categories": ["formats", "epigenomics"],
+			"categories": ["data-wrangling", "epigenomics"],
 			"versions": [
 				{
 					"version": "0.5.8",
 					"branch": "v0.5.8"
+				}
+			]
+		},
+		{
+			"name": "bioawk",
+			"url": "https://github.com/lh3/bioawk.git",
+			"programs": ["bioawk"],
+			"description": "Awk with FASTA, FASTQ, BED and SAM support",
+			"categories": ["data-wrangling"],
+			"versions": [
+				{
+					"version": "1.0",
+					"branch": "v1.0"
 				}
 			]
 		},
@@ -293,7 +310,7 @@
 			"programs": ["csvtk"],
 			"description": "Toolkit for CSV/TSV file manipulation",
 			"language": "go",
-			"categories": ["formats", "utilities"],
+			"categories": ["data-wrangling"],
 			"versions": [
 				{
 					"version": "0.39.0",
@@ -320,7 +337,7 @@
 			"url": "https://github.com/bbuchfink/diamond.git",
 			"programs": ["diamond", "diamond-simd"],
 			"description": "Fast protein aligner (BLASTP/BLASTX)",
-			"categories": ["alignment", "proteins"],
+			"categories": ["alignment"],
 			"versions": [
 				{
 					"version": "2.2.8",
@@ -438,7 +455,7 @@
 			"programs": ["fq"],
 			"description": "Validate, filter and subsample FASTQ files",
 			"language": "rust",
-			"categories": ["quality-control", "formats"],
+			"categories": ["quality-control", "data-wrangling"],
 			"versions": [
 				{
 					"version": "0.12.0",
@@ -465,7 +482,7 @@
 			"programs": ["gfaffix"],
 			"description": "Collapse shared affixes in GFA graphs",
 			"language": "rust",
-			"categories": ["assembly", "formats"],
+			"categories": ["assembly", "data-wrangling"],
 			"versions": [
 				{
 					"version": "0.2.2",
@@ -478,7 +495,7 @@
 			"url": "https://github.com/lh3/gfatools.git",
 			"programs": ["gfatools"],
 			"description": "Tools for pangenome sequence graphs",
-			"categories": ["assembly", "formats"],
+			"categories": ["assembly", "data-wrangling"],
 			"files": ["js", "wasm", "data"],
 			"versions": [
 				{
@@ -493,7 +510,7 @@
 			"sources": [{ "path": "gclib", "url": "https://github.com/gpertea/gclib.git", "branch": "v0.12.8" }],
 			"programs": ["gffread"],
 			"description": "Parse and file .gff/.gtf files",
-			"categories": ["annotation", "formats"],
+			"categories": ["annotation", "data-wrangling"],
 			"files": ["js", "wasm", "data"],
 			"versions": [
 				{
@@ -508,11 +525,25 @@
 			"programs": ["goalign"],
 			"description": "Toolkit for multiple sequence alignments",
 			"language": "go",
-			"categories": ["alignment", "formats"],
+			"categories": ["alignment", "data-wrangling"],
 			"versions": [
 				{
 					"version": "0.4.1",
 					"branch": "v0.4.1"
+				}
+			]
+		},
+		{
+			"name": "gofasta",
+			"url": "https://github.com/virus-evolution/gofasta",
+			"programs": ["gofasta"],
+			"description": "Convert SAM alignments of viral genomes to multiple sequence alignments, and call variants from them",
+			"language": "go",
+			"categories": ["alignment"],
+			"versions": [
+				{
+					"version": "2.0.0",
+					"branch": "v2.0.0"
 				}
 			]
 		},
@@ -559,12 +590,26 @@
 			]
 		},
 		{
+			"name": "gsort",
+			"url": "https://github.com/brentp/gsort",
+			"programs": ["gsort"],
+			"description": "Sort genomic files (BED, VCF, GFF) by chromosome order from a genome file",
+			"language": "go",
+			"categories": ["data-wrangling"],
+			"versions": [
+				{
+					"version": "0.1.5",
+					"branch": "v0.1.5"
+				}
+			]
+		},
+		{
 			"name": "hmmer",
 			"url": "https://github.com/EddyRivasLab/hmmer.git",
 			"sources": [{ "path": "easel", "url": "https://github.com/EddyRivasLab/easel.git", "branch": "Bio-Easel-0.18" }, { "path": "simde", "url": "https://github.com/simd-everywhere/simde.git", "branch": "v0.8.2" }],
 			"programs": ["hmmsearch", "hmmsearch-simd", "hmmbuild", "hmmbuild-simd", "phmmer", "phmmer-simd", "hmmalign", "hmmalign-simd"],
 			"description": "Search sequences with profile HMMs",
-			"categories": ["alignment", "proteins"],
+			"categories": ["alignment"],
 			"files": ["js", "wasm", "data"],
 			"versions": [
 				{
@@ -578,7 +623,7 @@
 			"url": "https://github.com/samtools/htslib.git",
 			"programs": ["tabix", "htsfile", "bgzip"],
 			"description": "File format utilities: tabix, bgzip, htsfile",
-			"categories": ["formats"],
+			"categories": ["data-wrangling"],
 			"versions": [
 				{
 					"version": "1.10",
@@ -684,7 +729,7 @@
 			"url": "https://github.com/ucscGenomeBrowser/kent.git",
 			"programs": ["bigBedToBed", "bigBedInfo", "bigWigToWig", "bigWigInfo"],
 			"description": "File conversion utilities",
-			"categories": ["formats"],
+			"categories": ["data-wrangling"],
 			"versions": [
 				{
 					"version": "437",
@@ -711,7 +756,7 @@
 			"url": "https://github.com/libarchive/libarchive.git",
 			"programs": ["bsdunzip"],
 			"description": "Unzip .zip files",
-			"categories": ["formats", "shell"],
+			"categories": ["data-wrangling", "shell"],
 			"versions": [
 				{
 					"version": "3.7.2",
@@ -738,7 +783,7 @@
 			"url": "https://gitlab.com/sysimm/mafft.git",
 			"programs": ["tbfast", "dvtditr"],
 			"description": "Align multiple DNA or protein sequences",
-			"categories": ["alignment", "proteins"],
+			"categories": ["alignment"],
 			"versions": [
 				{
 					"version": "7.520",
@@ -794,11 +839,26 @@
 			]
 		},
 		{
+			"name": "miniprot",
+			"url": "https://github.com/lh3/miniprot.git",
+			"sources": [{ "path": "simde", "url": "https://github.com/simd-everywhere/simde.git", "branch": "v0.8.2" }],
+			"programs": ["miniprot", "miniprot-simd"],
+			"description": "Align proteins to a genome with splicing",
+			"categories": ["alignment"],
+			"files": ["js", "wasm", "data"],
+			"versions": [
+				{
+					"version": "0.18",
+					"branch": "v0.18"
+				}
+			]
+		},
+		{
 			"name": "modbam2bed",
 			"url": "https://github.com/epi2me-labs/modbam2bed.git",
 			"programs": ["modbam2bed"],
 			"description": "Summarize modified bases in .bam as .bed",
-			"categories": ["epigenomics", "formats"],
+			"categories": ["epigenomics", "data-wrangling"],
 			"files": ["js", "wasm", "data"],
 			"versions": [
 				{
@@ -862,7 +922,7 @@
 			"url": "https://github.com/rcedgar/muscle.git",
 			"programs": ["muscle"],
 			"description": "Multiple alignments of biological sequences",
-			"categories": ["alignment", "proteins"],
+			"categories": ["alignment"],
 			"versions": [
 				{
 					"version": "3.8.1551",
@@ -945,6 +1005,32 @@
 			]
 		},
 		{
+			"name": "primer3",
+			"url": "https://github.com/primer3-org/primer3.git",
+			"programs": ["primer3_core", "ntthal", "oligotm"],
+			"description": "Design PCR primers",
+			"categories": ["data-wrangling"],
+			"versions": [
+				{
+					"version": "2.6.1",
+					"branch": "v2.6.1"
+				}
+			]
+		},
+		{
+			"name": "prodigal",
+			"url": "https://github.com/hyattpd/Prodigal.git",
+			"programs": ["prodigal"],
+			"description": "Predict genes in prokaryotic genomes",
+			"categories": ["annotation"],
+			"versions": [
+				{
+					"version": "2.6.3",
+					"branch": "v2.6.3"
+				}
+			]
+		},
+		{
 			"name": "rammap",
 			"url": "https://github.com/jwanglab/rammap",
 			"programs": ["rammap"],
@@ -978,7 +1064,7 @@
 			"programs": ["salmon"],
 			"description": "Quantify transcripts from RNA-seq reads",
 			"language": "rust",
-			"categories": ["expression", "alignment"],
+			"categories": ["alignment"],
 			"versions": [
 				{
 					"version": "2.13.0",
@@ -991,7 +1077,7 @@
 			"url": "https://github.com/samtools/samtools.git",
 			"programs": ["samtools"],
 			"description": "Parse .sam / .bam read alignment files",
-			"categories": ["formats"],
+			"categories": ["data-wrangling"],
 			"files": ["js", "wasm", "data"],
 			"versions": [
 				{
@@ -1048,7 +1134,7 @@
 			"programs": ["seqfu"],
 			"description": "View, convert and check FASTA/FASTQ files",
 			"language": "nim",
-			"categories": ["formats", "utilities"],
+			"categories": ["data-wrangling"],
 			"versions": [
 				{
 					"version": "1.29.0",
@@ -1062,7 +1148,7 @@
 			"programs": ["seqkit"],
 			"description": "Toolkit for FASTA/Q file manipulation",
 			"language": "go",
-			"categories": ["formats", "utilities"],
+			"categories": ["data-wrangling"],
 			"versions": [
 				{
 					"version": "2.14.0",
@@ -1075,7 +1161,7 @@
 			"url": "https://github.com/lh3/seqtk.git",
 			"programs": ["seqtk"],
 			"description": "Parse and wrangle .fasta / .fastq files",
-			"categories": ["formats", "utilities"],
+			"categories": ["data-wrangling"],
 			"versions": [
 				{
 					"version": "1.2",
@@ -1246,6 +1332,19 @@
 			]
 		},
 		{
+			"name": "trf",
+			"url": "https://github.com/Benson-Genomics-Lab/TRF.git",
+			"programs": ["trf"],
+			"description": "Find tandem repeats in DNA sequences",
+			"categories": ["annotation"],
+			"versions": [
+				{
+					"version": "4.09.1",
+					"branch": "v4.09.1"
+				}
+			]
+		},
+		{
 			"name": "trim-galore",
 			"url": "https://github.com/FelixKrueger/TrimGalore",
 			"programs": ["trim_galore"],
@@ -1256,6 +1355,33 @@
 				{
 					"version": "2.7.0",
 					"branch": "v2.7.0"
+				}
+			]
+		},
+		{
+			"name": "trimal",
+			"url": "https://github.com/inab/trimal.git",
+			"programs": ["trimal", "readal", "statal"],
+			"description": "Trim multiple sequence alignments",
+			"categories": ["alignment", "phylogenetics"],
+			"versions": [
+				{
+					"version": "1.5.1",
+					"branch": "v1.5.1"
+				}
+			]
+		},
+		{
+			"name": "usalign",
+			"url": "https://github.com/pylelab/USalign.git",
+			"programs": ["USalign", "TMalign"],
+			"description": "Align protein and RNA 3D structures",
+			"categories": ["alignment"],
+			"files": ["js", "wasm", "data"],
+			"versions": [
+				{
+					"version": "20260527",
+					"branch": "20260527"
 				}
 			]
 		},
@@ -1303,11 +1429,24 @@
 			]
 		},
 		{
+			"name": "vcftools",
+			"url": "https://github.com/vcftools/vcftools.git",
+			"programs": ["vcftools"],
+			"description": "Filter and summarize .vcf files",
+			"categories": ["variants"],
+			"versions": [
+				{
+					"version": "0.1.17",
+					"branch": "v0.1.17"
+				}
+			]
+		},
+		{
 			"name": "vidjil-algo",
 			"url": "https://gitlab.inria.fr/vidjil/vidjil.git",
 			"programs": ["vidjil-algo"],
 			"description": "Analyze V(D)J immune repertoires",
-			"categories": ["utilities"],
+			"categories": ["data-wrangling"],
 			"files": ["js", "wasm", "data"],
 			"versions": [
 				{
@@ -1365,7 +1504,7 @@
 			"url": "https://github.com/lh3/wgsim.git",
 			"programs": ["wgsim"],
 			"description": "Simulate short reads from a reference genome",
-			"categories": ["utilities"],
+			"categories": ["data-wrangling"],
 			"versions": [
 				{
 					"version": "2011.10.17",

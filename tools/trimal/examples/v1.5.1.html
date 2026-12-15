@@ -1,0 +1,73 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["trimal/trimal/1.5.1", "trimal/readal/1.5.1", "trimal/statal/1.5.1"]);
+
+// Alignment of six ferritin proteins, from trimAl's example datasets
+await CLI.mount({
+	name: "ferritin.fa",
+	data: `>Csa004271
+---------------------------------MYMAMGHFFDRDDVALKNISEYFKECS
+EEEREHANKMIEFHNKRGGTTTYFPIKAPGSFDPANFNTIKAMNCALALEVNVNKSLLAL
+HE--TANGDPEFQDFIEANFLHEQVDAIKKLKDYITNLKLVG---TGLGEFLFDKHFKSS
+-----
+>Xtr21234
+----MISQVRQNYSHDCEAAVNRMVNLEMYASYTYLSMSHYFDRDDVALHHVAEFFKEQS
+KEERECAEKLMKCQNKRGGRIVLQDIKKPERDEWG--STLDAMQTALDLEKHVNQALLDL
+HNLATERKDPHICDFLESEHLDEQVKHMKKFGDHITNLKRLGVPQNGMGEYLFDKHSLS-
+-----
+>LcaH
+----MSSQVRQNFHQDCEAAINRQINLELYASYVYLSMAYYFDRDDQALHNFAKFFRHQS
+HEEREHAEKLMKLQNQRGGRIFLQDVRKPDRDEWG--SGVEALECALQLEKSVNQSLLDL
+HKLCSDHNDPHLCDFIETHYLDEQVKSIKELADWVTNLRRMGAPQNGMAEYLFDKHTLGK
+ES--S
+>Hsa167996
+MTTASTSQVRQNYHQDSEAAINRQINLELYASYVYLSMSYYFDRDDVALKNFAKYFLHQS
+HEEREHAEKLMKLQNQRGGRIFLQDIKKPDCDDWE--SGLNAMECALHLEKNVNQSLLEL
+HKLATDKNDPHLCDFIETHYLNEQVKAIKELGDHVTNLRKMGAPESGLAEYLFDKHTLGD
+SDNES
+>Mmu024661
+MTTASPSQVRQNYHQDAEAAINRQINLELYASYVYLSMSCYFDRDDVALKNFAKYFLHQS
+HEEREHAEKLMKLQNQRGGRIFLQDIKKPDRDDWE--SGLNAMECALHLEKSVNQSLLEL
+HKLATDKNDPHLCDFIETYYLSEQVKSIKELGDHVTNLRKMGAPEAGMAEYLFDKHTLGH
+GD-ES
+>Dre37936
+---METSQIRQNYVRDCEAAINKMINLELYAGYTYTSMAHYFKRDDVALPGFAKFFKKNS
+EEEREHAEKFMEFQNKRGGRIVLQDIKKPDRDVWG--NGLIAMQCALQLEKNVNQALLDL
+HKLATEMGDPHLCDFLETHYLNEQVEAIKKLGDHITNLSKMDAGNNRMAEYLFDKHTLDS
+-----
+`
+});
+
+// Remove the columns where more than 20% of the sequences have a gap
+const trimmed = await CLI.exec("trimal -in ferritin.fa -gt 0.8");
+document.getElementById("trimmed").textContent = trimmed;
+
+// Let trimAl choose the thresholds, and write the result as PHYLIP
+await CLI.exec("trimal -in ferritin.fa -automated1 -phylip -out trimmed.phy");
+document.getElementById("phylip").textContent = await CLI.cat("trimmed.phy");
+
+// Summarize the alignment, then convert it to NEXUS
+const info = await CLI.exec("readal -in ferritin.fa -info");
+document.getElementById("info").textContent = info;
+const nexus = await CLI.exec("readal -in ferritin.fa -nexus");
+document.getElementById("nexus").textContent = nexus;
+
+// Share of gaps in each column
+const gaps = await CLI.exec("statal -in ferritin.fa -sgc");
+document.getElementById("gaps").textContent = gaps;
+</script>
+
+<h4>Output of <code>trimal -gt 0.8</code>:</h4>
+<pre id="trimmed">Loading...</pre>
+
+<h4>Output of <code>trimal -automated1 -phylip</code>:</h4>
+<pre id="phylip">Loading...</pre>
+
+<h4>Output of <code>readal -info</code>:</h4>
+<pre id="info">Loading...</pre>
+
+<h4>Output of <code>readal -nexus</code>:</h4>
+<pre id="nexus">Loading...</pre>
+
+<h4>Output of <code>statal -sgc</code>:</h4>
+<pre id="gaps">Loading...</pre>

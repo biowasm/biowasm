@@ -1,0 +1,29 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["gofasta/2.0.0"]);
+
+// Start of the SARS-CoV-2 spike gene, and 3 genomes aligned to it (output of "minimap2 -a", without the optional tags)
+await CLI.mount([
+	{ name: "ref.fasta", data: ">spike\nATGTTTGTTTTTCTTGTTTTATTGCCACTAGTCTCTAGTCAGTGTGTTAATCTTACAACCAGAACTCAATTACCCCCTGCATACACTAATTCTTTCACACGTGGTGTTTATTACCCTGACAAAGTTTTCAGATCCTCAGTTTTACATTCAACTCAGGACTTGTTCTTACCTTTCTTTTCCAATGTTACTTGGTTCCATGCTATACATGTCTCTGGGACCAATGGTACTAAGAGGTTTGAT\n" },
+	{ name: "genes.gff", data: "##gff-version 3\nspike\t.\tCDS\t1\t240\t.\t+\t0\tID=cds-S;Name=S\n" },
+	{ name: "aln.sam", data: `@SQ\tSN:spike\tLN:240
+alpha\t0\tspike\t1\t60\t202M6D32M\t*\t0\t0\tATGTTTGTTTTTCTTGTTTTATTGCCACTAGTCTCTAGTCAGTGTGTTAATCTTACAACCAGAACTCAATTACCCCCTGCATACACTAATTCTTTCACACGTGGTGTTTATTACCCTGACAAAGTTTTCAGATCCTCAGTTTTACATTCAACTCAGGACTTGTTCTTACCTTTCTTTTCCAATGTTACTTGGTTCCATGCTATCTCTGGGACCAATGGTACTAAGAGGTTTGAT\t*
+gamma\t0\tspike\t1\t60\t240M\t*\t0\t0\tATGTTTGTTTTTCTTGTTTTATTGCCACTAGTCTCTAGTCAGTGTGTTAATTTTACAAACAGAACTCAATTACCCTCTGCATACACTAATTCTTTCACACGTGGTGTTTATTACCCTGACAAAGTTTTCAGATCCTCAGTTTTACATTCAACTCAGGACTTGTTCTTACCTTTCTTTTCCAATGTTACTTGGTTCCATGCTATACATGTCTCTGGGACCAATGGTACTAAGAGGTTTGAT\t*
+delta\t0\tspike\t1\t60\t240M\t*\t0\t0\tATGTTTGTTTTTCTTGTTTTATTGCCACTAGTCTCTAGTCAGTGTGTTAATCTTAGAACCAGAACTCAATTACCCCCTGCATACACTAATTCTTTCACACGTGGTGTTTATTACCCTGACAAAGTTTTCAGATCCTCAGTTTTACATTCAACTCAGGACTTGTTCTTACCTTTCTTTTCCAATGTTACTTGGTTCCATGCTATACATGTCTCTGGGACCAATGGTACTAAGAGGTTTGAT\t*
+` }
+]);
+
+// Run "gofasta sam toMultiAlign" to turn the SAM file into an alignment in reference coordinates
+const output = await CLI.exec("gofasta sam toMultiAlign -s aln.sam -w 80");
+document.getElementById("output").innerHTML = output;
+
+// Run "gofasta sam variants" to list the mutations of each genome, and the amino acid changes they cause
+const output2 = await CLI.exec("gofasta sam variants -s aln.sam -r ref.fasta -a genes.gff");
+document.getElementById("output2").innerHTML = output2;
+</script>
+
+<h4>Output of <code>gofasta sam toMultiAlign</code>:</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>gofasta sam variants</code>:</h4>
+<pre id="output2">Loading...</pre>

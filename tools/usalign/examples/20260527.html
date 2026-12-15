@@ -1,0 +1,25 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["usalign/USalign/20260527", "usalign/TMalign/20260527"]);
+
+// Superimpose the two structures that US-align ships as examples, and report the TM-score, RMSD and alignment
+const output = await CLI.exec("USalign /usalign/PDB1.pdb /usalign/PDB2.pdb");
+document.getElementById("output").textContent = output;
+
+// One line per pair of structures
+const output2 = await CLI.exec("USalign /usalign/PDB1.pdb /usalign/PDB2.pdb -outfmt 2");
+document.getElementById("output2").textContent = output2;
+
+// Same with TM-align, which US-align extends to nucleic acids and complexes
+const output3 = await CLI.exec("TMalign /usalign/PDB1.pdb /usalign/PDB2.pdb -outfmt 2");
+document.getElementById("output3").textContent = output3;
+</script>
+
+<h4>Output of <code>USalign</code>:</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>USalign -outfmt 2</code>:</h4>
+<pre id="output2">Loading...</pre>
+
+<h4>Output of <code>TMalign -outfmt 2</code>:</h4>
+<pre id="output3">Loading...</pre>

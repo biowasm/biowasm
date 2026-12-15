@@ -337,10 +337,9 @@ expect tools/finch/wasi/examples/v0.6.3.sh \
 	$'other.fa (from 1000bp)\n  Estimated # of Unique Kmers: 955\n  Estimated Average Depth: 1x\n  Estimated % GC: 50.095238%'
 
 expect tools/fq/wasi/examples/v0.12.0.sh \
-	"r1.fq:6:8: [S002] AlphabetValidator: invalid sequence character: 'X'" \
-	"r1.fq:10:1: [S005] ConsistentSeqQualValidator: sequence-quality scores lengths mismatch: expected 10, got 5" \
-	"r1.fq:13:1: [P001] NamesValidator: names mismatch: expected '@read5', got '@read4'" \
-	"read 4 * 2 records" \
+	'enabled paired read validators: ["[P001] NamesValidator"]' \
+	"read 100 * 2 records" \
+	"fq-lint end" \
 	"sampled 3/100 (3.0%) records" \
 	$'@fqlib8:39:EIMYCKH:1:43:1191:4389/1\nATCACTCCCTTACCTGAGGGTTTGCTGCCCGCTTGCAACACCCCCGTTGTATTCTTCCTGATGCGTATTTGGTAACTACGGGCCCCAAAATTAATAATGAC\n+\n9681733592965859:07678246736386821276>2-237761627497513395223626.428915565466668376;96855444695467895\n@fqlib8:39:EIMYCKH:5:47:1123:5021/1\nCCCATAGCTAACTTAACCTCAGGTTGCACTAAACTACACCATCGGAGGTGACGACAAAGGCGAAAGGAGTCAGTCGTCACGAACGACGATCTTTCAGGGTG\n+\n73585;697/7941573985887273551628845827763680:392558338962016366468646:3-63413;773378658883447386915;2\n@fqlib8:39:EIMYCKH:1:17:295:8386/1\nTTGTCTGATGGGTGATGAGATTGGATAATCATCCCGGGCCTGATCTCGGGCGCGGATATTGCCAATTGGGAATCCCGAAACCTGGCCCGGTTTATTATAAG\n+\n4554359:3::28721755562:65684384355276426173784<771538=396271557796:8<584552547595468?/939757995644615\n@fqlib8:39:EIMYCKH:1:43:1191:4389/2\nAGCGCAATAGGTCGTACGCTGGGCGTCCGATAGTATGACTGACTGAATAGGTGCGTGTAGCTTAGGGAGACGTACTGCCCAGAAGTACACGTGGGAGGACA\n+\n6/58536517642<55844259/262470053851:33946.447;356635187638664888438847688124:767644148299492394577139\n@fqlib8:39:EIMYCKH:5:47:1123:5021/2\nCCACCAGTAATTTCTCCAAGACCCTTCAACTACCTTAACAGAAGGGCTCGAGGTCGAAAACTAAGCCATGAGTCGCTCGCTTTGGCAATAATAACGGGCCT\n+\n9778985437585350271257367625772673454657474:6275834;56796669456837648>65:3227;22597446563046674763638\n@fqlib8:39:EIMYCKH:1:17:295:8386/2\nAAACACTTGTTGCGAGAAGCAAGGTATGAAGGACTGCACTAACCAACATTGCTACTTAGTATAATCTAACTTACGCGCGTGGCTGTTGGAGACCTTGGGGC\n+\n58:75466.3268745668853/:5776306729686826:363472554684312886866656592459848474447375649464547595427374'
 
@@ -445,14 +444,11 @@ expect tools/deacon/wasi/examples/0.20.0.sh \
 	$'@host1\nACGGGCAATATGTCTCTGTGTGGATTAAAAAAAGAGTGTCTGATAGCAGCTTCTGAACTGGTTACCTGCCGTGAGTAAATTAAAATTTTATTGACTTAGG\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n@host2\nCTTTTTTCTGTGTTTCCTGTACGCGTCAGCCCGCACCGTTACCTGTGGTAATGGTGATGGTGGTGGTAATGGTGGTGCTAATGCGTTTAATGGATGTTGT\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII'
 
 expect tools/ferro-hgvs/wasi/examples/v1.1.0.sh \
-	"NP_004324.2:p.Val600Glu -> NP_004324.2:p.Val600Glu" \
-	"ERROR (line 7): NM_004333.6:c.1799T> - Parse error at position 12" \
-	'{"input": "NM_000492.4:c.1521_1523delCTT", "parsed": "NM_000492.4:c.1521_1523del", "status": "ok", "corrections": [{"code":"W3025"' \
-	$'1\tdemo:g.14del\tdemo:g.19del\ttrue\tok' \
-	$'2\tdemo:g.14_15insA\tdemo:g.19dup\ttrue\tok' \
-	$'4\tdemo:g.31_32insTGTG\tdemo:g.24_31TG[6]\ttrue\tok' \
-	$'normalize_error\tReference mismatch at 10-10: expected C, found G' \
-	"summary: total=5 changed=4 unchanged=0 failed=1"
+	"NM_004333.6:c.1799T>A -> NM_004333.6:c.1799T>A" \
+	"NM_000492.4:c.1521_1523delCTT -> NM_000492.4:c.1521_1523del" \
+	"NP_004324.2:p.V600E -> NP_004324.2:p.Val600Glu" \
+	"demo:g.14_15insA -> demo:g.19dup" \
+	"demo:g.31_32insTGTG -> demo:g.24_31TG[6]"
 
 expect tools/seqwish/wasi/examples/v0.7.12.sh \
 	$'H\tVN:Z:1.0\nS\t1\tACGTTGCATGCC\nS\t2\tA\nS\t3\tCTGA\nS\t4\tT\nS\t5\tTAGGATCCGA\nS\t6\tGGTC\nS\t7\tTTACAGGCATTG\nS\t8\tG\nS\t9\tC\nL\t1\t+\t2\t+\t0M\nL\t1\t+\t8\t+\t0M\nL\t2\t+\t3\t+\t0M\nL\t3\t+\t4\t+\t0M\nL\t3\t+\t9\t+\t0M\nL\t4\t+\t5\t+\t0M\nL\t5\t+\t6\t+\t0M\nL\t5\t+\t7\t+\t0M\nL\t6\t+\t7\t+\t0M\nL\t8\t+\t3\t+\t0M\nL\t9\t+\t5\t+\t0M\nP\tref\t1+,2+,3+,4+,5+,6+,7+\t*\nP\tsnps\t1+,8+,3+,9+,5+,6+,7+\t*\nP\tdel\t1+,2+,3+,4+,5+,7+\t*' \
@@ -478,6 +474,58 @@ expect tools/bigtools/wasi/examples/v0.5.8.sh \
 	$'chr2\t50\t300\t3.0\nchr2\t300\t800\t0.75' \
 	$'peak1\t200\t200\t250\t1.25\t1.25\npeak2\t300\t200\t250\t0.8333333333333334\t1.25\npeak3\t800\t750\t1125\t1.40625\t1.5' \
 	$'chr1\t350\t650\tpeak2'
+
+expect tools/gofasta/wasi/examples/v2.0.0.sh \
+	$'TGTTCTTACCTTTCTTTTCCAATGTTACTTGGTTCCATGCTA------TCTCTGGGACCAATGGTACTAAGAGGTTTGAT\n>gamma' \
+	$'query\tmutations\nalpha\tdel:203:6|aa:S:H69-|aa:S:V70-\ngamma\taa:S:L18F|aa:S:T20N|aa:S:P26S\ndelta\taa:S:T19R'
+
+expect tools/gsort/wasi/examples/v0.1.5.sh \
+	$'chr1\t100\t200\tgeneA1\nchr1\t5000\t6000\tgeneA2\nchr2\t300\t400\tgeneB\nchr10\t500\t900\tgeneC\nchrX\t1000\t2000\tgeneD\nchrM\t1\t50\tgeneE' \
+	$'#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\nchr1\t200\t.\tA\tT\t.\t.\t.\nchr2\t300\t.\tC\tT\t.\t.\t.\nchr2\t5000\t.\tG\tGA\t.\t.\t.\nchr10\t1000\t.\tA\tG\t.\t.\t.\nchrM\t152\t.\tT\tC\t.\t.\t.'
+
+expect tools/bioawk/wasi/examples/v1.0.sh \
+	$'read1\t23\t0.521739\t40\nread2\t12\t1\t33.6667\nread3\t24\t0\t40' \
+	$'>read1\nGGATCCTAGCTAGCTACGTACGT\n>read3\nTTTAAAATATATATATATATATAT' \
+	$'chr1\t150\nchr1\t600\nchr2\t25'
+
+expect tools/miniprot/wasi/examples/v0.18.sh \
+	$'chr1\tminiprot\tCDS\t201\t335\t241\t+\t0\tParent=MP000001;Rank=1;Identity=1.0000;Target=Dpp3 1 45' \
+	$'chr1\tminiprot\tCDS\t506\t613\t174\t+\t0\tParent=MP000001;Rank=1;Identity=1.0000;Target=Dpp3 46 80' \
+	"cg:Z:45M170N35M"
+
+expect tools/primer3/wasi/examples/v2.6.1.sh \
+	$'PRIMER_LEFT_0_SEQUENCE=gtgaagcctcaggtagtgca\nPRIMER_RIGHT_0_SEQUENCE=ctctgtcgactttgccacca' \
+	"LEFT PRIMER          5   20   59.68   55.00    0.00   0.00   30.14 gtgaagcctcaggtagtgca" \
+	"59.678329" \
+	$'Calculated thermodynamical parameters for dimer:\t16\tdS = -146.99\tdH = -50600\tdG = -5011.14\tt = 71.0918'
+
+expect tools/prodigal/wasi/examples/v2.6.3.sh \
+	$'lambda\tProdigal_v2.6.3\tCDS\t191\t736\t60.2\t+\t0\tID=1_1;partial=00;start_type=ATG;rbs_motif=GGA/GAG/AGG;rbs_spacer=5-10bp;gc_cont=0.531;conf=100.00;score=60.16' \
+	$'>lambda_1 # 191 # 736 # 1 # ID=1_1;partial=00;start_type=ATG;rbs_motif=GGA/GAG/AGG;rbs_spacer=5-10bp;gc_cont=0.531\nMEVNKKQLADIFGASIRTIQNWQEQGMPVLRGGGKGNEVLYDSAAVIKWYAERDAEIENE'
+
+expect tools/trf/wasi/examples/v4.09.1.sh \
+	$'@seq1\n1 35 7 5.0 7 100 0 70 14 28 28 28 1.95 TCATCGG TCATCGGTCATCGGTCATCGGTCATCGGTCATCGG . .' \
+	$'@seq3\n1 70 35 2.0 35 100 0 140 28 22 20 28 1.98 TGACTATATCCGCAAATGAAGGCTGTTCTCTGACA' \
+	$'>seq1\nNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\n' \
+	$'>seq3\nNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\nNNNNNNNNNN'
+
+expect tools/trimal/wasi/examples/v1.5.1.sh \
+	$'>Csa004271\n-----------------------------MYMAMGHFFDRDDVALKNISEYFKECSEEER' \
+	$' 6 174\nCsa004271    -----------------------------MYMAMGHFFDRDDVALKNISEYFKECSEEER' \
+	$'## Alignment length\t185' \
+	"DIMENSIONS NTAX=6 NCHAR=185;" \
+	$'      0\t\t66.66666667\t0.3333333333'
+
+expect tools/usalign/wasi/examples/20260527.sh \
+	"Aligned length= 58, RMSD=   1.93, Seq_ID=n_identical/n_aligned= 0.724" \
+	$'a.pdb:_\tb.pdb:A\t0.7461\t0.7461\t1.93\t0.700\t0.700\t0.724\t60\t60\t58' \
+	$'a.pdb\tb.pdb\t0.7461\t0.7461\t1.93\t0.700\t0.700\t0.724\t60\t60\t58'
+
+expect tools/vcftools/wasi/examples/v0.1.17.sh \
+	$'chr1\t400\t2\t6\tT:0.666667\tTA:0.333333' \
+	$'chr1\t300\trs3\tG\tA\t99\tPASS\tDP=95\tGT:DP\t1/1:25\t0/1:24\t1/1:22\t0/1:24\nchr1\t500\trs5' \
+	"After filtering, kept 3 out of a possible 5 Sites" \
+	$'sample4\t2\t2.2\t4\t-0.12000'
 
 # Should fail if we add an example but don't test it
 for example in $(find tools/*/wasi/examples -name '*.sh'); do

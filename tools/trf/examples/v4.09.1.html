@@ -1,0 +1,32 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["trf/4.09.1"]);
+
+// Three sequences from TRF's own test set
+await CLI.mount({
+	name: "repeats.fa",
+	data: `>seq1
+TCATCGGTCATCGGTCATCGGTCATCGGTCATCGG
+>seq2
+ACCCCTCAGGGTACCCCTCAGGGTACCCCTCAGGGTACCCCTCAGGGTACCCCTCAGGGTACCCCTCAGG
+GTACCCCTCAGGGT
+>seq3
+TGACTATATCCGCAAATGAAGGCTGTTCTCTGACATGACTATATCCGCAAATGAAGGCTGTTCTCTGACA
+`
+});
+
+// Arguments: match, mismatch and indel weights, match and indel probabilities, minimum score, maximum period.
+// Columns: start, end, period, copies, consensus size, % matches, % indels, score, % A/C/G/T, entropy, consensus, repeat
+const output = await CLI.exec("trf repeats.fa 2 7 7 80 10 50 500 -h -ngs");
+document.getElementById("output").textContent = output;
+
+// Replace the repeats with Ns, in a file named after the arguments
+await CLI.exec("trf repeats.fa 2 7 7 80 10 50 500 -h -ngs -m");
+document.getElementById("masked").textContent = await CLI.cat("repeats.fa.2.7.7.80.10.50.500.mask");
+</script>
+
+<h4>Output of <code>trf</code>:</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>trf -m</code>:</h4>
+<pre id="masked">Loading...</pre>

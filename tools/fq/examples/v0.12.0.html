@@ -2,23 +2,20 @@
 <script type="module">
 const CLI = await new Aioli(["fq/0.12.0"]);
 
-// A pair of FASTQ files: read2 has an invalid base, read3 a short quality string, and the last pair's names differ
-await CLI.mount([
-	{ name: "r1.fq", data: "@read1/1\nACGTACGTAC\n+\nIIIIIIIIII\n@read2/1\nACGTTCGXAC\n+\nIIIIIIIIII\n@read3/1\nACGTACGTAC\n+\nIIIII\n@read4/1\nGGGGCCCCAA\n+\nIIIIIIIIII\n" },
-	{ name: "r2.fq", data: "@read1/2\nTTGCAATGCA\n+\nIIIIIIIIII\n@read2/2\nTTGCAATGCA\n+\nIIIIIIIIII\n@read3/2\nTTGCAATGCA\n+\nIIIIIIIIII\n@read5/2\nTTGCAATGCA\n+\nIIIIIIIIII\n" }
-]);
+// Generate 100 random read pairs; the seed makes it reproducible
+await CLI.exec("fq generate --seed 1 --record-count 100 r1.fq r2.fq");
 
-// Validate the pair, logging every error instead of stopping at the first one. fq colors its log, so remove the color codes
-const lint = await CLI.exec("fq lint --lint-mode log r1.fq r2.fq");
+// Validate the pair: each record is well-formed, and read names match between the two files.
+// fq colors its log, so remove the color codes
+const lint = await CLI.exec("fq lint r1.fq r2.fq");
 document.getElementById("lint").textContent = lint.replace(/\x1b\[[0-9;]*m/g, "");
 
-// Generate 100 random read pairs and keep 3 of them; the seeds make both reproducible
-await CLI.exec("fq generate --seed 1 --record-count 100 g1.fq g2.fq");
-await CLI.exec("fq subsample --seed 13 --record-count 3 --r1-dst sub1.fq --r2-dst sub2.fq g1.fq g2.fq");
+// Keep 3 random pairs
+await CLI.exec("fq subsample --seed 13 --record-count 3 --r1-dst sub1.fq --r2-dst sub2.fq r1.fq r2.fq");
 document.getElementById("subsample").textContent = await CLI.cat("sub1.fq") + await CLI.cat("sub2.fq");
 </script>
 
-<h4>Output of <code>fq lint --lint-mode log r1.fq r2.fq</code>:</h4>
+<h4>Output of <code>fq lint r1.fq r2.fq</code>:</h4>
 <pre id="lint">Loading...</pre>
 
 <h4>Contents of <code>sub1.fq</code> and <code>sub2.fq</code> after <code>fq subsample --seed 13 --record-count 3</code>:</h4>

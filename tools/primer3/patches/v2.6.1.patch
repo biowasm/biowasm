@@ -1,0 +1,24 @@
+diff --git a/src/libprimer3.cc b/src/libprimer3.cc
+index a36b612..0a18124 100644
+--- a/src/libprimer3.cc
++++ b/src/libprimer3.cc
+@@ -1101,6 +1101,7 @@ destroy_dpal_thal_arg_holder() {
+      destroy_thal_arg_holder(thal_arg_to_use);
+    if(thal_oligo_arg_to_use)
+      destroy_thal_arg_holder(thal_oligo_arg_to_use);
++   dpal_arg_to_use = NULL; thal_arg_to_use = thal_oligo_arg_to_use = NULL; /* biowasm: main() can run more than once */
+ }
+ 
+ const oligo_array *
+diff --git a/src/primer3_boulder_main.c b/src/primer3_boulder_main.c
+index 7bb627a..c876908 100644
+--- a/src/primer3_boulder_main.c
++++ b/src/primer3_boulder_main.c
+@@ -128,6 +128,7 @@ main(int argc, char *argv[])
+   signal(SIGTERM, sig_handler);
+ 
+   /* Read in the flags provided with the program call */
++  optind = 1; /* biowasm: main() can run more than once */
+   opterr = 0;
+   while ((opt = getopt_long_only(argc, argv, "", long_options, &option_index)) != -1) {
+     switch (opt) {

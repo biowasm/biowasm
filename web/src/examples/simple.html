@@ -1,7 +1,7 @@
 <script src="https://biowasm.com/cdn/v3/aioli.js"></script>
 <script type="module">
 // Initialize the tools we want to use
-const CLI = await new Aioli(["samtools/1.10"]);
+const CLI = await new Aioli(["samtools/1.25"]);
 
 // Run a samtools command
 const output = await CLI.exec("samtools view /samtools/examples/toy.sam");

@@ -1,0 +1,12 @@
+diff --git a/src/trf.c b/src/trf.c
+index dbf2b67..fffbbf5 100644
+--- a/src/trf.c
++++ b/src/trf.c
+@@ -114,6 +114,7 @@ int main( int ac, char **av ) {
+     8 getopt ignores the first array element, so start at element 8 */
+     char **opt_arr        = &av[8];
+     int    remaining_opts = ac - 8;
++    optind = 1; /* biowasm: main() can run more than once */
+     while ( 1 ) {
+         static struct option long_options[] = {
+             { "help", no_argument, 0, 'u' },                  /* -u, -U */

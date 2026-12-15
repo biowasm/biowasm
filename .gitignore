@@ -19,6 +19,7 @@ tools/gffread/gclib/
 tools/hmmer/easel/
 tools/hmmer/simde/
 tools/minibwa/simde/
+tools/miniprot/simde/
 tools/mosdepth/hts-nim/
 tools/slivar/hts-nim/
 tools/somalier/hts-nim/

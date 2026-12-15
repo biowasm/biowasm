@@ -1,0 +1,50 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["primer3/primer3_core/2.6.1", "primer3/oligotm/2.6.1", "primer3/ntthal/2.6.1"]);
+
+// Primer3's own example: pick primers that amplify 75 to 150 bp of this sequence
+await CLI.mount({
+	name: "input.txt",
+	data: `SEQUENCE_ID=example
+SEQUENCE_TEMPLATE=tattggtgaagcctcaggtagtgcagaatatgaaacttcaggatccagtgggcatgctactggtagtgctgccggccttacaggcattatggtggcaaagtcgacagagttta
+PRIMER_TASK=generic
+PRIMER_PICK_LEFT_PRIMER=1
+PRIMER_PICK_INTERNAL_OLIGO=0
+PRIMER_PICK_RIGHT_PRIMER=1
+PRIMER_OPT_SIZE=20
+PRIMER_MIN_SIZE=18
+PRIMER_MAX_SIZE=22
+PRIMER_PRODUCT_SIZE_RANGE=75-150
+PRIMER_EXPLAIN_FLAG=1
+=
+`
+});
+
+// Primer pairs as "TAG=VALUE" lines
+const primers = await CLI.exec("primer3_core input.txt");
+document.getElementById("primers").textContent = primers;
+
+// Same primers as a report
+const report = await CLI.exec("primer3_core --format_output input.txt");
+document.getElementById("report").textContent = report;
+
+// Melting temperature of the best left primer
+const tm = await CLI.exec("oligotm gtgaagcctcaggtagtgca");
+document.getElementById("tm").textContent = tm;
+
+// Does this oligo fold into a hairpin?
+const hairpin = await CLI.exec("ntthal -a HAIRPIN -s1 CCGCAGTAAGCTGCGG");
+document.getElementById("hairpin").textContent = hairpin;
+</script>
+
+<h4>Output of <code>primer3_core</code>:</h4>
+<pre id="primers">Loading...</pre>
+
+<h4>Output of <code>primer3_core --format_output</code>:</h4>
+<pre id="report">Loading...</pre>
+
+<h4>Output of <code>oligotm</code>:</h4>
+<pre id="tm">Loading...</pre>
+
+<h4>Output of <code>ntthal -a HAIRPIN</code>:</h4>
+<pre id="hairpin">Loading...</pre>

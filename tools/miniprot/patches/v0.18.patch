@@ -1,0 +1,53 @@
+diff --git a/kseq.h b/kseq.h
+index 9cb574f..6c89ef8 100644
+--- a/kseq.h
++++ b/kseq.h
+@@ -95,7 +95,7 @@ typedef struct __kstring_t {
+ #endif
+ 
+ #ifndef kroundup64
+-#define kroundup64(x) (--(x), (x)|=(x)>>1, (x)|=(x)>>2, (x)|=(x)>>4, (x)|=(x)>>8, (x)|=(x)>>16, (x)|=(x)>>32, ++(x))
++#define kroundup64(x) (--(x), (x)|=(x)>>1, (x)|=(x)>>2, (x)|=(x)>>4, (x)|=(x)>>8, (x)|=(x)>>16, (x)|=(unsigned long long)(x)>>32, ++(x))
+ #endif
+ 
+ #define __KS_GETUNTIL(SCOPE, __read) \
+diff --git a/kthread.c b/kthread.c
+index ffdf940..71a2073 100644
+--- a/kthread.c
++++ b/kthread.c
+@@ -53,6 +53,7 @@ static void *ktf_worker(void *data)
+ 
+ void kt_for(int n_threads, void (*func)(void*,long,int), void *data, long n)
+ {
++	n_threads = 1; // biowasm: no threads
+ 	if (n_threads > 1) {
+ 		int i;
+ 		kt_for_t t;
+@@ -124,7 +125,7 @@ static void *ktp_worker(void *data)
+ 		pthread_cond_broadcast(&p->cv);
+ 		pthread_mutex_unlock(&p->mutex);
+ 	}
+-	pthread_exit(0);
++	return 0;
+ }
+ 
+ void kt_pipeline(int n_threads, void *(*func)(void*, int, void*), void *shared_data, int n_steps)
+@@ -133,7 +134,7 @@ void kt_pipeline(int n_threads, void *(*func)(void*, int, void*), void *shared_d
+ 	pthread_t *tid;
+ 	int i;
+ 
+-	if (n_threads < 1) n_threads = 1;
++	n_threads = 1; // biowasm: no threads
+ 	aux.n_workers = n_threads;
+ 	aux.n_steps = n_steps;
+ 	aux.func = func;
+@@ -150,8 +151,7 @@ void kt_pipeline(int n_threads, void *(*func)(void*, int, void*), void *shared_d
+ 	}
+ 
+ 	tid = (pthread_t*)calloc(n_threads, sizeof(pthread_t));
+-	for (i = 0; i < n_threads; ++i) pthread_create(&tid[i], 0, ktp_worker, &aux.workers[i]);
+-	for (i = 0; i < n_threads; ++i) pthread_join(tid[i], 0);
++	ktp_worker(&aux.workers[0]);
+ 	free(tid); free(aux.workers);
+ 
+ 	pthread_mutex_destroy(&aux.mutex);

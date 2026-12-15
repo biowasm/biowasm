@@ -224,7 +224,7 @@ index ffdf940..c86e1f6 100644
 +	{
 +		int step;
 +		void *data = 0;
-+		for (step = 0; step < n_steps; ++step) {
++		for (step = 0; ; step = (step + 1) % n_steps) { // back to step 0 for the next batch
 +			data = func(shared_data, step, step? data : 0);
 +			if (data == 0 && step != n_steps - 1) break; // ktp_worker stops on a NULL result
 +		}

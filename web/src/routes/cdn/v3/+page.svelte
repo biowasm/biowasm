@@ -290,7 +290,7 @@ function sortBy(col) {
 			--head-top: calc(var(--search-top) + 38px + 1rem);
 		}
 		/* No bounce past the first and last row */
-		:global(html:has(.packages)) { overscroll-behavior: none; }
+		:global(html:has(.packages)) { overscroll-behavior-y: none; }
 		:global(body:has(.packages) .navbar) { position: sticky; top: 0; z-index: 2; }
 		:global(.container:has(> .packages) > :first-child) { position: sticky; top: var(--title-top); height: 3.3rem; z-index: 2; }
 		.search, .count, .filters { position: sticky; top: var(--search-top); z-index: 2; }

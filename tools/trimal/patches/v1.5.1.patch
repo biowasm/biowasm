@@ -1,0 +1,24 @@
+diff --git a/source/main.cpp b/source/main.cpp
+index b86f8301..d5dce770 100644
+--- a/source/main.cpp
++++ b/source/main.cpp
+@@ -43,6 +43,7 @@ void menu(void);
+ void examples(void);
+ 
+ int main(int argc, char *argv[]){
++  cout.copyfmt(ios(NULL)); /* biowasm: main() can run more than once */
+ 
+   /* Parameters Control */
+   bool appearErrors = false, complementary = false, colnumbering = false, nogaps = false, noallgaps = false, gappyout = false,
+diff --git a/source/statAl.cpp b/source/statAl.cpp
+index 0dbc3059..41f13656 100644
+--- a/source/statAl.cpp
++++ b/source/statAl.cpp
+@@ -42,6 +42,7 @@ void show_menu(void);
+ void show_examples(void);
+ 
+ int main(int argc, char *argv[]){
++  cout.copyfmt(ios(NULL)); /* biowasm: main() can run more than once */
+ 
+   /* Input values */
+   char *inFile = NULL, *forceFile = NULL, *setAlignments = NULL, *matrix = NULL;

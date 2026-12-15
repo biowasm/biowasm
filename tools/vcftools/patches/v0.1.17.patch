@@ -1,0 +1,12 @@
+diff --git a/src/cpp/output_log.cpp b/src/cpp/output_log.cpp
+index f8ef9cb..c3e5c5c 100644
+--- a/src/cpp/output_log.cpp
++++ b/src/cpp/output_log.cpp
+@@ -16,6 +16,7 @@ output_log::output_log()
+ 
+ void output_log::open(bool stout, bool sterr, const string &filename_prefix)
+ {
++	output_to_screen = output_to_file = true; // biowasm: main() can run more than once
+ 	if (stout)
+ 	{
+ 		output_to_screen = false;

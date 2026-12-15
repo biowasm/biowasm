@@ -1,0 +1,43 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+// bioawk can only run once per load, so "reinit" reloads it after each call (which needs the base module)
+const CLI = await new Aioli(["base/1.0.0", { tool: "bioawk", version: "1.0", reinit: true }]);
+
+await CLI.mount([
+	{ name: "reads.fq", data: `@read1
+ACGTACGTAGCTAGCTAGGATCC
++
+IIIIIIIIIIIIIIIIIIIIIII
+@read2
+GGGCCCGGGCCC
++
+IIIIIIII##II
+@read3
+ATATATATATATATATATTTTAAA
++
+IIIIIIIIIIIIIIIIIIIIIIII
+` },
+	{ name: "peaks.bed", data: "chr1\t100\t250\tpeak1\nchr1\t400\t1000\tpeak2\nchr2\t50\t75\tpeak3\n" }
+]);
+
+// Name, length, GC content and mean quality of each read (an array of arguments, so the program stays one argument)
+const stats = await CLI.exec("bioawk", ["-c", "fastx", '{ print $name, length($seq), gc($seq), meanqual($qual) }', "reads.fq"]);
+document.getElementById("stats").textContent = stats;
+
+// Reverse complement the reads longer than 20 bp, as FASTA
+const revcomp = await CLI.exec("bioawk", ["-c", "fastx", 'length($seq) > 20 { print ">" $name; print revcomp($seq) }', "reads.fq"]);
+document.getElementById("revcomp").textContent = revcomp;
+
+// Length of each interval
+const lengths = await CLI.exec("bioawk", ["-c", "bed", '{ print $chrom, $end - $start }', "peaks.bed"]);
+document.getElementById("lengths").textContent = lengths;
+</script>
+
+<h4>Output of <code>bioawk -c fastx</code>:</h4>
+<pre id="stats">Loading...</pre>
+
+<h4>Output of <code>bioawk -c fastx</code>:</h4>
+<pre id="revcomp">Loading...</pre>
+
+<h4>Output of <code>bioawk -c bed</code>:</h4>
+<pre id="lengths">Loading...</pre>

@@ -1,6 +1,6 @@
 <script src="https://biowasm.com/cdn/v3/aioli.js"></script>
 <script type="module">
-const CLI = await new Aioli(["samtools/1.10", "seqtk/1.2"]);
+const CLI = await new Aioli(["samtools/1.25", "seqtk/1.4"]);
 
 // Convert .sam to a .fastq
 let output = await CLI.exec("samtools fastq -o toy.fastq /samtools/examples/toy.sam");

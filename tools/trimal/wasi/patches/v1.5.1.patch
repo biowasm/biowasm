@@ -1,0 +1,12 @@
+diff --git a/source/rwAlignment.cpp b/source/rwAlignment.cpp
+index cf8e9bd2..666ec9fe 100644
+--- a/source/rwAlignment.cpp
++++ b/source/rwAlignment.cpp
+@@ -33,7 +33,6 @@
+ #include "defines.h"
+ #include "utils.h"
+ 
+-extern int errno;
+ #include <errno.h>
+ #include <ctype.h>
+ #include <string>
