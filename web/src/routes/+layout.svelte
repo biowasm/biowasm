@@ -8,6 +8,17 @@ let isOpen = browser && window.innerWidth >= 768;
 $: path = $page.url.pathname.split("/")[1];
 </script>
 
+<svelte:head>
+	<link rel="canonical" href="{$page.url.origin}{$page.url.pathname}" />
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="Biowasm" />
+	<meta property="og:url" content="{$page.url.origin}{$page.url.pathname}" />
+	<meta property="og:image" content="{$page.url.origin}/og.png" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta name="twitter:card" content="summary_large_image" />
+</svelte:head>
+
 <!-- Bootstrap CSS and icons -->
 <Styles />
 

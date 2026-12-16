@@ -8,6 +8,8 @@ import { formatCount } from "$lib/utils";
 export let data;
 
 const NB_PACKAGES = CONFIG.tools.filter(t => t.listed !== false).length;
+const TITLE = "Biowasm | Bioinformatics in the browser";
+const DESCRIPTION = `Run samtools, bedtools, minimap2 and ${NB_PACKAGES} other bioinformatics tools in the browser. Already compiled to WebAssembly and hosted on a free CDN.`;
 
 // Languages that tools are compiled from, shown under the title with the colors GitHub uses for them
 const LANGUAGES = [
@@ -47,8 +49,10 @@ const USERS = [
 </script>
 
 <svelte:head>
-	<title>Biowasm | Bioinformatics in the browser</title>
-	<meta name="description" content="Run samtools, bedtools, minimap2 and {NB_PACKAGES} other bioinformatics tools in the browser. Already compiled to WebAssembly and hosted on a free CDN." />
+	<title>{TITLE}</title>
+	<meta name="description" content={DESCRIPTION} />
+	<meta property="og:title" content={TITLE} />
+	<meta property="og:description" content={DESCRIPTION} />
 </svelte:head>
 
 <!-- Jumbotron -->

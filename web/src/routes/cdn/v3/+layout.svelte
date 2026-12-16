@@ -47,6 +47,8 @@ function getRepo(tool, version) {
 <svelte:head>
 	<title>{title} | Biowasm</title>
 	<meta name="description" content={description} />
+	<meta property="og:title" content="{title} | Biowasm" />
+	<meta property="og:description" content={description} />
 </svelte:head>
 
 <div class="d-flex justify-content-between align-items-start">

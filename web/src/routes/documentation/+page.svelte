@@ -12,6 +12,9 @@ import codeUserFiles from "$examples/files-local.html?raw";
 import codeRemoteFiles from "$examples/files-remote.html?raw";
 import codeMultipleTools from "$examples/multiple-tools.html?raw";
 
+const TITLE = "Documentation | Biowasm";
+const DESCRIPTION = "How to run samtools, bedtools, minimap2 and other bioinformatics tools in the browser with biowasm and Aioli: code examples, the Aioli API and self-hosting.";
+
 // Sidebar navigation: these are anchors into the sections below
 const NAV = [
 	{ href: "#introduction", label: "Introduction", icon: "book" },
@@ -37,8 +40,10 @@ $: activeHash = $page.url.hash || NAV[0].href;
 </script>
 
 <svelte:head>
-	<title>Documentation | Biowasm</title>
-	<meta name="description" content="How to run samtools, bedtools, minimap2 and other bioinformatics tools in the browser with biowasm and Aioli: code examples, the Aioli API and self-hosting." />
+	<title>{TITLE}</title>
+	<meta name="description" content={DESCRIPTION} />
+	<meta property="og:title" content={TITLE} />
+	<meta property="og:description" content={DESCRIPTION} />
 </svelte:head>
 
 <div class="docs-layout mb-5">
