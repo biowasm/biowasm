@@ -549,6 +549,19 @@
 			]
 		},
 		{
+			"name": "nextclade",
+			"url": "https://github.com/nextstrain/nextclade.git",
+			"programs": ["nextclade"],
+			"description": "Assign clades, call mutations and run quality checks on viral genomes",
+			"categories": ["variants"],
+			"versions": [
+				{
+					"version": "3.30.0",
+					"branch": "3.30.0"
+				}
+			]
+		},
+		{
 			"name": "perbase",
 			"url": "https://github.com/sstadick/perbase",
 			"programs": ["perbase"],

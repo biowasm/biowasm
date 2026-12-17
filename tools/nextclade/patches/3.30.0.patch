@@ -1,0 +1,308 @@
+diff --git a/packages/nextclade-cli/Cargo.toml b/packages/nextclade-cli/Cargo.toml
+index 51f4e70..01b9223 100644
+--- a/packages/nextclade-cli/Cargo.toml
++++ b/packages/nextclade-cli/Cargo.toml
+@@ -40,8 +40,6 @@ owo-colors = { workspace = true }
+ pretty_assertions = { workspace = true }
+ rayon = { workspace = true }
+ regex = { workspace = true }
+-reqwest = { workspace = true }
+-rustls = { workspace = true }
+ schemars = { workspace = true }
+ secrecy = { workspace = true }
+ semver = { workspace = true }
+@@ -54,7 +52,11 @@ tinytemplate = { workspace = true }
+ url = { workspace = true }
+ zip = { workspace = true }
+ 
+-[target.'cfg(all(unix, not(target_vendor = "apple")))'.dependencies]
++[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
++reqwest = { workspace = true }
++rustls = { workspace = true }
++
++[target.'cfg(all(unix, not(target_vendor = "apple"), not(target_arch = "wasm32")))'.dependencies]
+ rustls-native-certs = { workspace = true }
+ webpki-root-certs = { workspace = true }
+ 
+diff --git a/packages/nextclade-cli/src/cli/nextclade_loop.rs b/packages/nextclade-cli/src/cli/nextclade_loop.rs
+index 9f5fb55..e891643 100644
+--- a/packages/nextclade-cli/src/cli/nextclade_loop.rs
++++ b/packages/nextclade-cli/src/cli/nextclade_loop.rs
+@@ -1,6 +1,7 @@
+ use crate::cli::nextclade_cli::{NextcladeOutputSelection, NextcladeRunArgs, NextcladeRunOutputArgs};
+ use crate::cli::nextclade_ordered_writer::NextcladeOrderedWriter;
+ use crate::cli::stdout::finish_outputs;
++#[cfg(not(target_arch = "wasm32"))]
+ use crate::cli::upstream_failure::UpstreamFailure;
+ use crate::dataset::dataset_download::nextclade_get_inputs;
+ use eyre::{ContextCompat, Report, WrapErr};
+@@ -18,6 +19,7 @@ use nextclade::tree::tree_builder::graph_attach_new_nodes_in_place;
+ use nextclade::types::outputs::NextcladeOutputs;
+ use nextclade::utils::error::join_errors;
+ use nextclade::utils::option::OptionMapRefFallible;
++#[cfg(not(target_arch = "wasm32"))]
+ use std::sync::{Arc, Mutex};
+ 
+ pub struct NextcladeRecord {
+@@ -65,11 +67,14 @@ pub fn nextclade_run(mut run_args: NextcladeRunArgs) -> Result<(), Report> {
+   info!("Parameters (final):\n{:#?}", &nextclade.params);
+   info!("Genome annotation:\n{}", gene_map_to_table_string(&nextclade.gene_map)?);
+ 
++  #[cfg(not(target_arch = "wasm32"))]
+   let thread_errors: Arc<Mutex<Vec<Report>>> = Arc::new(Mutex::new(Vec::new()));
++  #[cfg(not(target_arch = "wasm32"))]
+   let upstream_failure = UpstreamFailure::default();
+   // Whether the writer received the results of all sequences, which the tree outputs need
+   let mut has_all_results = false;
+ 
++  #[cfg(not(target_arch = "wasm32"))]
+   std::thread::scope(|s| {
+     const CHANNEL_SIZE: usize = 128;
+     let (fasta_sender, fasta_receiver) = crossbeam_channel::bounded::<FastaRecord>(CHANNEL_SIZE);
+@@ -203,7 +208,80 @@ pub fn nextclade_run(mut run_args: NextcladeRunArgs) -> Result<(), Report> {
+     });
+   });
+ 
++  // No threads in the WebAssembly build: read, analyze and write one sequence at a time
++  #[allow(unused_assignments)]
++  #[cfg(target_arch = "wasm32")]
++  {
++    let mut reader = FastaReader::from_paths(&run_args.inputs.input_fastas)?;
++    let AnalysisInitialData {
++      clade_node_attr_key_descs,
++      phenotype_attr_descs,
++      aa_motif_keys,
++      mutation_pattern_keys,
++      ref_nodes,
++      recombination_params,
++      ..
++    } = nextclade.get_initial_data();
++
++    let mut output_writer = NextcladeOrderedWriter::new(
++      &nextclade.gene_map,
++      &clade_node_attr_key_descs,
++      &phenotype_attr_descs,
++      &ref_nodes,
++      recombination_params,
++      &aa_motif_keys,
++      &mutation_pattern_keys,
++      &csv_column_config,
++      &run_args.outputs,
++      &nextclade.params,
++    )
++    .wrap_err("When creating output writer")?;
++
++    if nextclade.params.general.include_reference {
++      output_writer
++        .write_ref(&nextclade.ref_record, &nextclade.ref_translation)
++        .wrap_err("When writing output record for ref sequence")?;
++    }
++
++    loop {
++      let mut fasta_record = FastaRecord::default();
++      reader.read(&mut fasta_record)?;
++      if fasta_record.is_empty() {
++        break;
++      }
++
++      let outputs_or_err = nextclade.run(&fasta_record).wrap_err_with(|| {
++        format!(
++          "When processing sequence #{} '{}'",
++          fasta_record.index, fasta_record.seq_name
++        )
++      });
++      let record = NextcladeRecord {
++        index: fasta_record.index,
++        seq_name: fasta_record.seq_name,
++        outputs_or_err,
++      };
++
++      if should_write_tree && let Ok(AnalysisOutput { analysis_result, .. }) = &record.outputs_or_err {
++        outputs.push(analysis_result.clone());
++      }
++      output_writer
++        .write_record(record)
++        .wrap_err("When writing output record")?;
++
++      if !should_write_tree && !output_writer.has_outputs() {
++        break;
++      }
++    }
++
++    has_all_results = true;
++    output_writer.finish().wrap_err("When finalizing output writer")?;
++  }
++
++  #[cfg(not(target_arch = "wasm32"))]
+   let mut errors = Arc::try_unwrap(thread_errors).unwrap_or_default().into_inner()?;
++  #[cfg(target_arch = "wasm32")]
++  let mut errors: Vec<Report> = Vec::new();
+ 
+   let Nextclade {
+     ref_seq, params, graph, ..
+diff --git a/packages/nextclade-cli/src/cli/nextclade_seq_sort.rs b/packages/nextclade-cli/src/cli/nextclade_seq_sort.rs
+index 4194546..177e0a3 100644
+--- a/packages/nextclade-cli/src/cli/nextclade_seq_sort.rs
++++ b/packages/nextclade-cli/src/cli/nextclade_seq_sort.rs
+@@ -4,7 +4,7 @@ use crate::cli::upstream_failure::UpstreamFailure;
+ use crate::dataset::dataset_download::download_datasets_index_json;
+ use crate::io::http_client::HttpClient;
+ use console::style;
+-use eyre::{Report, WrapErr};
++use eyre::{Report, WrapErr, eyre};
+ use itertools::{Itertools, chain};
+ use log::{LevelFilter, trace};
+ use maplit::btreemap;
+@@ -108,6 +108,7 @@ pub fn run(
+ }
+ 
+ /// Sort the sequences, and print the table of the suggested datasets to `stats_output` when `verbose`
++#[allow(unreachable_code)]
+ pub(crate) fn sort_sequences(
+   args: &NextcladeSortArgs,
+   ref_names: &[String],
+@@ -115,6 +116,13 @@ pub(crate) fn sort_sequences(
+   verbose: bool,
+   stats_output: impl io::Write + Send,
+ ) -> Result<(), Report> {
++  // Dataset suggestion needs the network and a thread pool, neither of which the WebAssembly build has
++  #[cfg(target_arch = "wasm32")]
++  {
++    drop((args, ref_names, minimizer_index, verbose, stats_output));
++    return Err(eyre!("`nextclade sort` is not available in the WebAssembly build"));
++  }
++
+   let upstream_failure = UpstreamFailure::default();
+ 
+   let NextcladeSortArgs {
+diff --git a/packages/nextclade-cli/src/io/http_client_wasm.rs b/packages/nextclade-cli/src/io/http_client_wasm.rs
+new file mode 100644
+index 0000000..5c03ec8
+--- /dev/null
++++ b/packages/nextclade-cli/src/io/http_client_wasm.rs
+@@ -0,0 +1,51 @@
++// WebAssembly build: no sockets, so every request fails. Commands that never download anything
++// (for example `nextclade run --input-dataset`) never build an `HttpClient`.
++use crate::io::network_args::NetworkArgs;
++use crate::io::proxy::ProxyEnv;
++use eyre::{Report, eyre};
++use url::Url;
++
++pub struct HttpClient;
++
++fn unavailable() -> Report {
++  eyre!("network access is not available in the WebAssembly build of Nextclade")
++}
++
++impl HttpClient {
++  pub fn new(_root: &Url, _network: &NetworkArgs, _verbose: bool) -> Result<Self, Report> {
++    Err(unavailable())
++  }
++
++  pub fn with_proxy_env(
++    _root: &Url,
++    _network: &NetworkArgs,
++    _proxy_env: &ProxyEnv,
++    _verbose: bool,
++  ) -> Result<Self, Report> {
++    Err(unavailable())
++  }
++
++  pub fn get<U: AsRef<str> + ?Sized>(&self, _url: &U) -> Result<Vec<u8>, Report> {
++    Err(unavailable())
++  }
++
++  pub fn post<U: AsRef<str> + ?Sized>(&self, _url: &U) -> Result<Vec<u8>, Report> {
++    Err(unavailable())
++  }
++
++  pub fn put<U: AsRef<str> + ?Sized>(&self, _url: &U) -> Result<Vec<u8>, Report> {
++    Err(unavailable())
++  }
++
++  pub fn patch<U: AsRef<str> + ?Sized>(&self, _url: &U) -> Result<Vec<u8>, Report> {
++    Err(unavailable())
++  }
++
++  pub fn delete<U: AsRef<str> + ?Sized>(&self, _url: &U) -> Result<Vec<u8>, Report> {
++    Err(unavailable())
++  }
++
++  pub fn head<U: AsRef<str> + ?Sized>(&self, _url: &U) -> Result<Vec<u8>, Report> {
++    Err(unavailable())
++  }
++}
+diff --git a/packages/nextclade-cli/src/io/mod.rs b/packages/nextclade-cli/src/io/mod.rs
+index ee8d265..4cd8a9c 100644
+--- a/packages/nextclade-cli/src/io/mod.rs
++++ b/packages/nextclade-cli/src/io/mod.rs
+@@ -1,6 +1,15 @@
++#[cfg(not(target_arch = "wasm32"))]
++pub mod http_client;
++#[cfg(target_arch = "wasm32")]
++#[path = "http_client_wasm.rs"]
+ pub mod http_client;
+ pub mod network_args;
++#[cfg(not(target_arch = "wasm32"))]
++pub mod proxy;
++#[cfg(target_arch = "wasm32")]
++#[path = "proxy_wasm.rs"]
+ pub mod proxy;
++#[cfg(not(target_arch = "wasm32"))]
+ pub mod tls;
+ 
+ #[cfg(test)]
+diff --git a/packages/nextclade-cli/src/io/proxy_wasm.rs b/packages/nextclade-cli/src/io/proxy_wasm.rs
+new file mode 100644
+index 0000000..7e8658a
+--- /dev/null
++++ b/packages/nextclade-cli/src/io/proxy_wasm.rs
+@@ -0,0 +1,14 @@
++// WebAssembly build: proxies are a property of the socket stack, so only the type survives.
++#[derive(Clone, Default)]
++pub struct ProxyEnv {
++  pub all: Option<String>,
++  pub http: Option<String>,
++  pub https: Option<String>,
++  pub no_proxy: Option<String>,
++}
++
++impl ProxyEnv {
++  pub fn from_process_env() -> Self {
++    Self::default()
++  }
++}
+diff --git a/packages/nextclade/src/utils/global_init.rs b/packages/nextclade/src/utils/global_init.rs
+index abde63e..89e54d3 100644
+--- a/packages/nextclade/src/utils/global_init.rs
++++ b/packages/nextclade/src/utils/global_init.rs
+@@ -6,6 +6,7 @@ use console::style;
+ use env_logger::Env;
+ use log::{Level, LevelFilter, Record};
+ use std::io::Write;
++use std::sync::Once;
+ 
+ fn get_file_line(record: &Record) -> String {
+   let file = record.file().and_then(filename_maybe);
+@@ -48,11 +49,17 @@ pub fn setup_logger(log_level: LevelFilter) {
+     .init();
+ }
+ 
++// color-eyre and env_logger can only be installed once per process. The WebAssembly build runs
++// `main` repeatedly in one instance (one callMain per command), so keep the first setup.
++static GLOBAL_INIT: Once = Once::new();
++
+ pub fn global_init(config: &GlobalInitConfig) {
+-  owo_colors::set_override(use_color(config.colors));
+-  console::set_colors_enabled(use_color(config.colors));
+-  eyre_init(use_color(config.colors) || use_color_for_backtrace(config.colors));
+-  setup_logger(config.log_level);
++  GLOBAL_INIT.call_once(|| {
++    owo_colors::set_override(use_color(config.colors));
++    console::set_colors_enabled(use_color(config.colors));
++    eyre_init(use_color(config.colors) || use_color_for_backtrace(config.colors));
++    setup_logger(config.log_level);
++  });
+ }
+ 
+ #[derive(Clone, Debug)]

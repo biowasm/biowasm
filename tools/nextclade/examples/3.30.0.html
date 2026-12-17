@@ -1,0 +1,18 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["nextclade/3.30.0"], {
+	printInterleaved: false
+});
+
+// A dataset from the Nextclade data server: the dataset is a zip, the sequences its example file
+const base = "https://data.clades.nextstrain.org/v3/nextstrain/flu/h2n2/mp/2026-01-14--08-53-00Z";
+const [dataset, sequences] = await CLI.mount([`${base}/dataset.zip`, `${base}/sequences.fasta`]);
+
+await CLI.exec(`nextclade run -j 1 --input-dataset ${dataset} --output-tsv out.tsv ${sequences}`);
+const output = await CLI.cat("out.tsv");
+
+document.getElementById("output").textContent = output;
+</script>
+
+<h4>Output of <code>nextclade run</code>:</h4>
+<pre id="output">Loading...</pre>
