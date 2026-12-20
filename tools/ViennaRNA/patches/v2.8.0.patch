@@ -1,0 +1,18 @@
+diff --git a/src/bin/biowasm.c b/src/bin/biowasm.c
+new file mode 100644
+index 0000000..a9c28c7
+--- /dev/null
++++ b/src/bin/biowasm.c
+@@ -0,0 +1,12 @@
++// biowasm: Aioli calls main() more than once, so reset what the previous call left behind
++#include <stdio.h>
++#include <ViennaRNA/model.h>
++
++int program_main(int argc, char **argv);
++
++int main(int argc, char **argv)
++{
++  vrna_md_defaults_reset(NULL);
++  clearerr(stdin);
++  return program_main(argc, argv);
++}

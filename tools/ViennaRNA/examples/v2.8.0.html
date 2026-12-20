@@ -1,0 +1,61 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["ViennaRNA/RNAfold/2.8.0", "ViennaRNA/RNAplot/2.8.0", "ViennaRNA/RNAeval/2.8.0", "ViennaRNA/RNAcofold/2.8.0", "ViennaRNA/RNAalifold/2.8.0"]);
+
+// From ViennaRNA's own test set: a TPP riboswitch, and an alignment of three snoRNAs
+await CLI.mount([
+	{ name: "riboswitch.fa", data: ">TPP_riboswitch\nGACUCGGGGUGCCCUUCUGCGUGAAGGCUGAGAAAUACCCGUAUCACCUGAUCUGGAUAAUGCCAGCGUAGGGAAGUUC\n" },
+	{ name: "snoRNAs.aln", data: `CLUSTAL W (1.83) multiple sequence alignment
+
+
+AL031296.1/85969-86120      CUGCCUCACAACGUUUGUGCCUCAGUUACCCGUAGAUGUAGUGAGGGUAACAAUACUUAC
+AANU01225121.1/438-603      CUGCCUCACAACAUUUGUGCCUCAGUUACUCAUAGAUGUAGUGAGGGUGACAAUACUUAC
+AAWR02037329.1/29294-29150  ---CUCGACACCACU---GCCUCGGUUACCCAUCGGUGCAGUGCGGGUAGUAGUACCAAU
+
+AL031296.1/85969-86120      UCUCGUUGGUGAUAAGGAACAGCU
+AANU01225121.1/438-603      UCUCGUUGGUGAUAAGGAACAGCU
+AAWR02037329.1/29294-29150  GCUAAUUAGUUGUGAGGACCAACU 
+` }
+]);
+
+// Minimum free energy structure, then (-p) the ensemble: pair probabilities, centroid structure and
+// how often the minimum free energy structure occurs. The dot plot goes to TPP_riboswitch_dp.ps
+const fold = await CLI.exec("RNAfold -p --noPS riboswitch.fa");
+document.getElementById("fold").textContent = fold;
+
+// Draw that structure. RNAplot reads the first three lines above (name, sequence, structure) and names its file
+// after the sequence; -t 4 is the RNApuzzler layout, which keeps loops from overlapping
+CLI.stdin = fold.split("\n").slice(0, 3).join("\n");
+await CLI.exec("RNAplot -f svg -t 4");
+const svg = await CLI.cat("TPP_riboswitch_ss.svg");
+document.getElementById("plot").src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+
+// Programs without a file argument read standard input. Here: the energy of a given structure, loop by loop
+CLI.stdin = "GACUCGGGGUGCCCUUCUGCGUGAAGGCUGAGAAAUACCCGUAUCACCUGAUCUGGAUAAUGCCAGCGUAGGGAAGUUC\n((((((((.((((.(((.....))))))......)..)))).....(((...((((......))))...)))..)))).\n";
+const energy = await CLI.exec("RNAeval -v");
+document.getElementById("eval").textContent = energy;
+
+// Structure of two RNAs binding each other; "&" separates the strands
+CLI.stdin = "GGAUCGAUCGAUCGAUGCUAGC&GCUAGCAUCGAUCGAUCGAUCC\n";
+const cofold = await CLI.exec("RNAcofold --noPS");
+document.getElementById("cofold").textContent = cofold;
+
+// Consensus structure of an alignment; the energy is the average folding energy plus a covariance term
+const alifold = await CLI.exec("RNAalifold --noPS snoRNAs.aln");
+document.getElementById("alifold").textContent = alifold;
+</script>
+
+<h4>Output of <code>RNAfold -p</code>:</h4>
+<pre id="fold">Loading...</pre>
+
+<h4>Output of <code>RNAplot -f svg -t 4</code>:</h4>
+<img id="plot">
+
+<h4>Output of <code>RNAeval -v</code>:</h4>
+<pre id="eval">Loading...</pre>
+
+<h4>Output of <code>RNAcofold</code>:</h4>
+<pre id="cofold">Loading...</pre>
+
+<h4>Output of <code>RNAalifold</code>:</h4>
+<pre id="alifold">Loading...</pre>

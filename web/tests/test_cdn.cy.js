@@ -228,6 +228,13 @@ const EXPECTED_OUTPUTS = {
 		"junction detected in 14 reads (100%)",
 		"found 14 windows in 14 reads (100% of 14 reads)"
 	],
+	"tools/ViennaRNA/examples/v2.8.0.html": [
+		"((..((((..(((.(((.....)))))).........))))..)).((((..((((......))))..))))....... (-21.90)",
+		" frequency of mfe structure in ensemble 0.0809797; ensemble diversity 13.21",
+		"Hairpin  loop ( 56, 63) GC              :   410",
+		"((((((((((((((((((((((&)))))))))))))))))))))) (-42.00)",
+		"...((((((.(((((((((...........))))))))).))))))..........(((((......)))))............ (-12.54 = -12.77 +   0.23)"
+	],
 	"tools/ViralConsensus/examples/0.0.1.html": ["AAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTC"],
 	"tools/ViralConsensus/examples/0.0.2.html": ["AAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTC"],
 	"tools/ViralConsensus/examples/0.0.3.html": ["AAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTC"],

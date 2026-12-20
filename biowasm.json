@@ -1456,6 +1456,19 @@
 			]
 		},
 		{
+			"name": "ViennaRNA",
+			"url": "https://github.com/ViennaRNA/ViennaRNA.git",
+			"programs": ["RNAfold", "RNAcofold", "RNAalifold", "RNAplfold", "RNAsubopt", "RNAeval", "RNAduplex", "RNAup", "RNAinverse", "RNAplot", "RNAdistance", "RNALfold", "RNAplex", "RNAPKplex"],
+			"description": "Predict and compare RNA secondary structures",
+			"categories": ["structure"],
+			"versions": [
+				{
+					"version": "2.8.0",
+					"branch": "v2.8.0"
+				}
+			]
+		},
+		{
 			"name": "ViralConsensus",
 			"url": "https://github.com/niemasd/ViralConsensus.git",
 			"programs": ["viral_consensus"],
