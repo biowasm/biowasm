@@ -692,7 +692,7 @@
 		},
 		{
 			"name": "jq",
-			"url": "https://github.com/stedolan/jq.git",
+			"url": "https://github.com/jqlang/jq.git",
 			"programs": ["jq"],
 			"description": "Filter and wrangle JSON strings",
 			"categories": ["shell"],
@@ -704,6 +704,10 @@
 				{
 					"version": "1.7",
 					"branch": "jq-1.7"
+				},
+				{
+					"version": "1.8.2",
+					"branch": "jq-1.8.2"
 				}
 			]
 		},
