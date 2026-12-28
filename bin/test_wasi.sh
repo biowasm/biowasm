@@ -188,6 +188,12 @@ expect tools/jq/wasi/examples/jq-1.7.sh \
 	$'17\t100338' \
 	'["BRCA1","CFTR"]'
 
+expect tools/jq/wasi/examples/jq-1.8.2.sh \
+	$'BRCA1\nTP53' \
+	$'17\t100338' \
+	'["BRCA1","CFTR"]' \
+	'{"total":289041,"others":["TP53","CFTR"]}'
+
 expect tools/kalign/wasi/examples/v4.0.0.sh \
 	$'>1aab_\n---GKGDPKKPRGKMSSYAFFVQTSREEHKKKHPDASVNFSEFSKKCSERWKTMSAKEKG\nKFEDMAKADKARYEREMKTYIPPKGE----------' \
 	$'>2lef_A\n------M--HIKKPLNAFMLYMKEMRANVVAESTLKES--AAINQILGRRWHALSREEQA\nKYYELARKERQLHMQLYPGWSARDNYGKKKKRKREK' \

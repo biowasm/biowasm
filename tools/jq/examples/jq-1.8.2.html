@@ -1,0 +1,34 @@
+<script src="https://biowasm.com/cdn/v3/aioli.js"></script>
+<script type="module">
+const CLI = await new Aioli(["jq/1.8.2"]);
+
+// Create mock JSON file
+await CLI.mount({
+	name: "genes.json",
+	data: `[{"name": "BRCA1", "chr": "17", "length": 81189}, {"name": "TP53", "chr": "17", "length": 19149}, {"name": "CFTR", "chr": "7", "length": 188703}]`
+});
+
+// Names of the genes on chromosome 17 (note that we use an array of inputs to properly escape the arguments)
+const output = await CLI.exec("jq", [
+	"-r",
+	`.[] | select(.chr == "17") | .name`,
+	"genes.json"
+]);
+document.getElementById("output").innerHTML = output;
+
+// Functions introduced in v1.8: add/1 sums a stream of values, and skip/2 drops the first ones.
+// -M turns off the colors jq would otherwise add to JSON output
+const output2 = await CLI.exec("jq", [
+	"-c",
+	"-M",
+	"{ total: add(.[].length), others: [skip(1; .[].name)] }",
+	"genes.json"
+]);
+document.getElementById("output2").innerHTML = output2;
+</script>
+
+<h4>Genes on chromosome 17:</h4>
+<pre id="output">Loading...</pre>
+
+<h4>Output of <code>add</code> and <code>skip</code>:</h4>
+<pre id="output2">Loading...</pre>
