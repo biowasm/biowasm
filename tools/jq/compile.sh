@@ -7,6 +7,7 @@ sudo apt-get install -y libtool
 autoreconf -fi
 emconfigure ./configure \
     --with-oniguruma=builtin \
+    --disable-shared \
     --disable-maintainer-mode
 
 # Build
